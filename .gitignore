@@ -1,0 +1,13 @@
+.DS_Store
+/ASCEND_Update/
+/Lates Setup/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+supabase/.temp/
+supabase/.branches/
