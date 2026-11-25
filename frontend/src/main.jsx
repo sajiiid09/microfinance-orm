@@ -1,0 +1,144 @@
+import { createClient } from '@supabase/supabase-js';
+import { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { messages } from './messages';
+import './style.css';
+
+const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } = import.meta.env;
+const auth = VITE_SUPABASE_URL && VITE_SUPABASE_PUBLISHABLE_KEY
+  ? createClient(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY).auth
+  : null;
+
+function SignIn({ copy }) {
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function submit(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setPending(true);
+    setFailed(false);
+    try {
+      const { error } = await auth.signInWithPassword({
+        email: data.get('email'), password: data.get('password'),
+      });
+      setFailed(Boolean(error));
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <section className="sign-in">
+      <h1>{copy.signIn}</h1>
+      <form onSubmit={submit}>
+        <label>{copy.email}<input name="email" type="email" autoComplete="username" required /></label>
+        <label>{copy.password}<input name="password" type="password" autoComplete="current-password" required /></label>
+        {failed && <p role="alert">{copy.invalid}</p>}
+        <button disabled={pending}>{pending ? copy.loading : copy.submit}</button>
+      </form>
+    </section>
+  );
+}
+
+function Workspace({ token, copy, language }) {
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/v1/workspace', {
+          headers: { Authorization: `Bearer ${token}` }, signal: controller.signal,
+        });
+        const next = response.ok
+          ? { workspace: await response.json() }
+          : { error: response.status === 403 ? 'denied' : 'unavailable' };
+        if (!controller.signal.aborted) setResult(next);
+      } catch {
+        if (!controller.signal.aborted) setResult({ error: 'unavailable' });
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [token, attempt]);
+
+  if (!result) return <p role="status">{copy.loading}</p>;
+  if (result.error) return (
+    <>
+      <p role="alert">{copy[result.error]}</p>
+      <button onClick={() => { setResult(null); setAttempt(attempt + 1); }}>{copy.retry}</button>
+    </>
+  );
+  const { workspace } = result;
+  return (
+    <>
+      <h1>{workspace.display_name}</h1>
+      <p className="role">{copy[workspace.role]}</p>
+      <h2>{copy.offices}</h2>
+      <table aria-label={copy.offices}>
+        <thead><tr><th scope="col">{copy.office}</th><th scope="col">{copy.code}</th><th scope="col">{copy.type}</th></tr></thead>
+        <tbody>
+          {workspace.offices.map(office => (
+            <tr key={office.code}>
+              <th scope="row">{office[`name_${language}`]}
+                {office.code === workspace.office_code && <small>{copy.assigned}</small>}
+              </th>
+              <td>{office.code}</td><td>{copy[office.kind]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function App() {
+  const [language, setLanguage] = useState(() => localStorage.getItem('mf-orm-language') === 'bn' ? 'bn' : 'en');
+  const [session, setSession] = useState(undefined);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const copy = messages[language];
+
+  useEffect(() => {
+    if (!auth) return;
+    const { data } = auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem('mf-orm-language', language);
+  }, [language]);
+
+  async function signOut() {
+    setSignOutFailed(false);
+    try {
+      const { error } = await auth.signOut({ scope: 'local' });
+      setSignOutFailed(Boolean(error));
+    } catch {
+      setSignOutFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <header><div className="masthead">
+        <strong>MF-ORM</strong>
+        <div className="controls">
+          <select aria-label={copy.language} value={language} onChange={event => setLanguage(event.target.value)}>
+            <option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option>
+          </select>
+          {session && <button className="secondary" onClick={signOut}>{copy.signOut}</button>}
+        </div>
+      </div></header>
+      <main>
+        {signOutFailed && session && <p role="alert">{copy.signOutError}</p>}
+        {!auth ? <p role="alert">{copy.setup}</p>
+          : session === undefined ? <p role="status">{copy.loading}</p>
+            : session ? <Workspace key={session.user.id} token={session.access_token} copy={copy} language={language} />
+              : <SignIn copy={copy} />}
+      </main>
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')).render(<App />);
