@@ -2,7 +2,35 @@
 
 MF-ORM is a browser-based microfinance and accounting suite for a Bangladeshi institution. The first delivery is a staff-facing client demo with all business modules enabled and synthetic data throughout.
 
-The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. This repository currently contains the design documentation and the supplied Ascend reference artifacts. Application setup commands will be added when the application exists.
+The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phase 1 provides staff sign-in, office-scoped access, and a bilingual workspace. The supplied Ascend reference artifacts stay outside Git.
+
+## Run Phase 1 locally
+
+Install Docker, the Supabase CLI, Node.js 22.12 or newer, and uv with Python 3.12 or newer. Start Docker, then run these commands from the repository root.
+
+```sh
+supabase start -x realtime,storage-api,imgproxy,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+(cd backend && uv run --locked python -m mf_orm.seed)
+(cd frontend && npm ci)
+```
+
+The local-only seed creates eight fictional Auth accounts and upserts their staff and office records. It writes ignored environment files for both applications and rotates the local database reader credential. Restart the API after rerunning it.
+
+Start the API and frontend in separate terminals from the repository root.
+
+```sh
+(cd backend && uv run --locked uvicorn mf_orm.main:app --env-file .env --reload)
+(cd frontend && npm run dev)
+```
+
+Open `http://127.0.0.1:5173`. Use `credit@mf-orm.example` for Mirpur branch access or `admin@mf-orm.example` for the full office tree. The local demo password is `Local-Demo-Only-2026!`. Additional aliases are `cashier`, `supervisor`, `accountant`, `regional`, `head`, and `specialist`, with the same domain. The language selector persists across reloads.
+
+```sh
+(cd backend && uv run --locked python -m pytest)
+(cd frontend && npm run build)
+```
+
+The integration tests use the seeded local Supabase project. Stop the local stack with `supabase stop` when finished.
 
 ## Documentation
 

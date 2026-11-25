@@ -35,7 +35,7 @@ function SignIn({ copy }) {
         <label>{copy.email}<input name="email" type="email" autoComplete="username" required /></label>
         <label>{copy.password}<input name="password" type="password" autoComplete="current-password" required /></label>
         {failed && <p role="alert">{copy.invalid}</p>}
-        <button disabled={pending}>{pending ? copy.loading : copy.submit}</button>
+        <button type="submit" disabled={pending}>{pending ? copy.loading : copy.submit}</button>
       </form>
     </section>
   );
@@ -46,6 +46,7 @@ function Workspace({ token, copy, language }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
+    let ignore = false;
     async function load() {
       try {
         const response = await fetch('/api/v1/workspace', {
@@ -54,20 +55,23 @@ function Workspace({ token, copy, language }) {
         const next = response.ok
           ? { workspace: await response.json() }
           : { error: response.status === 403 ? 'denied' : 'unavailable' };
-        if (!controller.signal.aborted) setResult(next);
+        if (!ignore) setResult(next);
       } catch {
-        if (!controller.signal.aborted) setResult({ error: 'unavailable' });
+        if (!ignore) setResult({ error: 'unavailable' });
       }
     }
     load();
-    return () => controller.abort();
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
   }, [token, attempt]);
 
   if (!result) return <p role="status">{copy.loading}</p>;
   if (result.error) return (
     <>
       <p role="alert">{copy[result.error]}</p>
-      <button onClick={() => { setResult(null); setAttempt(attempt + 1); }}>{copy.retry}</button>
+      <button type="button" onClick={() => { setResult(null); setAttempt(attempt + 1); }}>{copy.retry}</button>
     </>
   );
   const { workspace } = result;
@@ -127,7 +131,7 @@ function App() {
           <select aria-label={copy.language} value={language} onChange={event => setLanguage(event.target.value)}>
             <option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option>
           </select>
-          {session && <button className="secondary" onClick={signOut}>{copy.signOut}</button>}
+          {session && <button type="button" className="secondary" onClick={signOut}>{copy.signOut}</button>}
         </div>
       </div></header>
       <main>
