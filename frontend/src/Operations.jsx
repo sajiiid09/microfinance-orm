@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from 'react';
+import { fields, sections, tables, translate } from './operationCatalog.js';
+
+const dates = new Set(['business_date', 'day', 'joined_on', 'issued_on']);
+const money = new Set(['amount', 'principal', 'rate']);
+const weekdays = [
+  ['Monday', 'সোমবার'], ['Tuesday', 'মঙ্গলবার'], ['Wednesday', 'বুধবার'],
+  ['Thursday', 'বৃহস্পতিবার'], ['Friday', 'শুক্রবার'], ['Saturday', 'শনিবার'],
+  ['Sunday', 'রবিবার'],
+];
+
+async function request(path, token, config = {}) {
+  const response = await fetch(`/api/v1/${path}`, {
+    ...config, headers: { Authorization: `Bearer ${token}`, ...config.headers },
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'failed');
+  return body;
+}
+
+function choices(field, data, action, language) {
+  const codes = rows => rows?.map(row => [row.code, `${row.code} · ${row.name}`]) ?? [];
+  switch (field) {
+    case 'meeting_day': return weekdays.map((day, index) => [index + 1, day[language === 'bn' ? 1 : 0]]);
+    case 'kind': return ['asset', 'liability', 'equity', 'income', 'expense'].map(value => [value, translate(language, value)]);
+    case 'destination': return data.destination_branches?.map(row => [row.code, row[`name_${language}`]]) ?? [];
+    case 'group_id': return data.groups.filter(row => row.active).map(row => [row.id, row.name]);
+    case 'destination_group': return data.destination_groups?.map(row => [row.id, `${row.office_code} · ${row.name}`]) ?? [];
+    case 'officer_id': return data.officers.map(row => [row.user_id, row.display_name]);
+    case 'member_id': return data.members.map(row => [row.id, row.name]);
+    case 'project_code': return codes(data.projects);
+    case 'product_code': return codes(data.products);
+    case 'account_code': return codes(data.accounts);
+    case 'loan_id': return data.loans?.map(row => [row.id, `${row.member_name} · ${row.product_code} · ${row.status} · ${row.id.slice(0, 8)}`]) ?? [];
+    case 'voucher_id': return (action === 'correct-loan' ? data.loan_vouchers : data.vouchers)
+      ?.map(row => [row.id, `${row.business_date} · ${row.source} · ${row.memo} · ${row.id.slice(0, 8)}`]) ?? [];
+    default: return null;
+  }
+}
+
+function Select({ name, options, ...props }) {
+  return <select name={name} required {...props}>
+    <option value="">—</option>
+    {options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+  </select>;
+}
+
+function CommandForm({ action, office, data, token, language, onSaved }) {
+  const t = key => translate(language, key);
+  const [lines, setLines] = useState([0, 1]);
+  const nextLine = useRef(2);
+  const retry = useRef(null);
+  const [state, setState] = useState({ pending: false });
+
+  async function submit(event) {
+    event.preventDefault();
+    if (state.pending) return;
+    const form = new FormData(event.currentTarget);
+    const payload = { office };
+    for (const field of fields[action]) {
+      if (field === 'lines') {
+        payload.lines = lines.map(id => Object.fromEntries(['account_code', 'debit', 'credit']
+          .map(key => [key, form.get(`${id}-${key}`)])));
+      } else if (field === 'destination_group') {
+        payload.group_id = form.get(field);
+        payload.destination = data.destination_groups.find(group => group.id === payload.group_id).office_code;
+      } else {
+        payload[field] = form.get(field);
+      }
+    }
+    const body = JSON.stringify(payload);
+    if (retry.current?.body !== body) retry.current = { body, key: crypto.randomUUID() };
+    setState({ pending: true });
+    try {
+      await request(`commands/${action}`, token, {
+        method: 'POST', body,
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': retry.current.key },
+      });
+      retry.current = null;
+      setState({ pending: false, saved: true });
+      onSaved();
+    } catch (error) {
+      setState({ pending: false, error: error.message });
+    }
+  }
+
+  return <form onSubmit={submit} className="command-form">
+    <fieldset disabled={state.pending}>
+      {fields[action].map(field => {
+        if (field === 'lines') return <div key={field} className="journal-lines">
+          {lines.map(id => <div className="journal-line" key={id}>
+            <label>{t('account_code')}<Select name={`${id}-account_code`} options={choices('account_code', data, action, language)} /></label>
+            {['debit', 'credit'].map(side => <label key={side}>{t(side)}
+              <input name={`${id}-${side}`} type="number" min="0" step=".01" defaultValue="0" required />
+            </label>)}
+            {lines.length > 2 && <button type="button" onClick={() => setLines(lines.filter(line => line !== id))}>{t('removeLine')}</button>}
+          </div>)}
+          {lines.length < 100 && <button type="button" onClick={() => setLines([...lines, nextLine.current++])}>{t('addLine')}</button>}
+        </div>;
+        const options = choices(field, data, action, language);
+        return <label key={field}>{t(field)}
+          {options ? <Select name={field} options={options} />
+            : <input name={field} type={dates.has(field) ? 'date' : money.has(field) || field === 'installments' ? 'number' : 'text'}
+              min={money.has(field) ? 0 : undefined} step={money.has(field) ? '.01' : undefined} required={field !== 'phone'} />}
+        </label>;
+      })}
+      <button type="submit">{t('submit')}</button>
+    </fieldset>
+    {state.saved && <p role="status">{t('saved')}</p>}
+    {state.error && <p role="alert">{t('failed')} <small>{t(state.error)}</small></p>}
+  </form>;
+}
+
+function Records({ title, columns, rows, t, onDetail, display }) {
+  return <section>
+    <h3>{t(title)}</h3>
+    {rows.length ? <div className="table-scroll"><table aria-label={t(title)}>
+      <thead><tr>{columns.map(key => <th key={key} scope="col">{t(key)}</th>)}{onDetail && <th scope="col">{t('details')}</th>}</tr></thead>
+      <tbody>{rows.map((row, index) => <tr key={row.id ?? row.code ?? row.number ?? index}>
+        {columns.map(key => <td key={key}>{display?.(key, row[key]) ?? (row[key] == null ? '—' : String(row[key]))}</td>)}
+        {onDetail && <td><button type="button" onClick={() => onDetail(row.id)}>{t('details')}</button></td>}
+      </tr>)}</tbody>
+    </table></div> : <p>{t('empty')}</p>}
+  </section>;
+}
+
+function Detail({ detail, t }) {
+  if (!detail) return null;
+  if (detail.error) return <p role="alert">{t('unavailable')}</p>;
+  if (detail.entries) return <>
+    <Records title="trial_balance" rows={detail.trial_balance} columns={['code', 'name', 'debit', 'credit']} t={t} />
+    <Records title="entries" rows={detail.entries.map(({ id, position, ...row }) => ({ ...row, id: `${id}-${position}` }))}
+      columns={['business_date', 'account_code', 'memo', 'debit', 'credit']} t={t} />
+  </>;
+  if (detail.lines) return <Records title="vouchers" rows={detail.lines} columns={['account_code', 'debit', 'credit']} t={t} />;
+  return <>
+    {detail.balance && <Records title="balance" rows={[detail.balance]} columns={['principal', 'interest']} t={t} />}
+    <Records title="schedule" rows={detail.schedule} columns={['number', 'due_date', 'principal', 'interest']} t={t} />
+    <Records title="history" rows={detail.history} columns={['business_date', 'source', 'principal', 'interest']} t={t} />
+  </>;
+}
+
+function OfficeOperations({ office, section, token, language }) {
+  const t = key => translate(language, key);
+  const [load, setLoad] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [action, setAction] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [through, setThrough] = useState('');
+  const detailVersion = useRef(0);
+  const path = `operations/${encodeURIComponent(office)}`;
+
+  useEffect(() => {
+    let ignore = false;
+    const controller = new AbortController();
+    request(path, token, { signal: controller.signal }).then(data => {
+      if (!ignore) setLoad({ data });
+    }).catch(() => {
+      if (!ignore) setLoad({ error: true });
+    });
+    return () => { ignore = true; controller.abort(); };
+  }, [path, token, attempt]);
+
+  async function show(suffix) {
+    const version = ++detailVersion.current;
+    try {
+      const value = await request(`${path}/${suffix}`, token);
+      if (version === detailVersion.current) setDetail(value);
+    } catch {
+      if (version === detailVersion.current) setDetail({ error: true });
+    }
+  }
+
+  if (!load) return <p role="status">…</p>;
+  if (load.error) return <p role="alert">{t('unavailable')}</p>;
+  const { data } = load;
+  const actions = sections[section].filter(name => data.commands.includes(name));
+  const display = (key, value) => {
+    if (key === 'group_id') return data.groups.find(group => group.id === value)?.name;
+    if (key === 'officer_id') return data.officers.find(officer => officer.user_id === value)?.display_name;
+    if (key === 'meeting_day') return weekdays[value - 1]?.[language === 'bn' ? 1 : 0];
+    if (key === 'active') return t(value ? 'active' : 'inactive');
+    if (['kind', 'status', 'source'].includes(key) && value) return t(value);
+    return undefined;
+  };
+
+  return <>
+    {section === 'lending' && <p className="role">{t('demo')}</p>}
+    {actions.length > 0 && <section className="operation-panel">
+      <label>{t('action')}<Select name="action" value={action}
+        options={actions.map(name => [name, t(name)])} onChange={event => setAction(event.target.value)} /></label>
+      {actions.includes(action) && <CommandForm key={action} action={action} office={office} data={data}
+        token={token} language={language} onSaved={() => {
+          detailVersion.current++;
+          setDetail(null);
+          setAttempt(attempt + 1);
+        }} />}
+    </section>}
+    {Object.entries(tables[section]).filter(([key]) => data[key]).map(([key, columns]) =>
+      <Records key={key} title={key} columns={columns} rows={data[key]} t={t} display={display}
+        onDetail={['vouchers', 'loans'].includes(key) ? id => show(`${key}/${id}`) : undefined} />)}
+    {section === 'accounting' && data.accounts && <div className="ledger-controls">
+      <label>{t('through')}<input type="date" value={through} onChange={event => setThrough(event.target.value)} /></label>
+      <button type="button" onClick={() => show(through ? `ledger?through=${through}` : 'ledger')}>{t('ledger')}</button>
+    </div>}
+    <Detail detail={detail} t={t} />
+  </>;
+}
+
+export default function Operations({ workspace, token, language }) {
+  const t = key => translate(language, key);
+  const branches = workspace.offices.filter(office => office.kind === 'branch');
+  const [selectedOffice, setOffice] = useState('');
+  const office = branches.some(branch => branch.code === selectedOffice) ? selectedOffice : branches[0]?.code;
+  const [section, setSection] = useState('field');
+  if (!office) return null;
+
+  return <section className="operations">
+    <div className="operation-nav">
+      <nav aria-label="Operations">
+        {Object.keys(sections).map(key => <button type="button" key={key} aria-pressed={section === key}
+          onClick={() => setSection(key)}>{t(key)}</button>)}
+      </nav>
+      <label>{t('branch')}<Select name="branch" value={office} options={branches.map(branch => [branch.code, branch[`name_${language}`]])}
+        onChange={event => setOffice(event.target.value)} /></label>
+    </div>
+    <OfficeOperations key={`${office}/${section}`} office={office} section={section} token={token} language={language} />
+  </section>;
+}

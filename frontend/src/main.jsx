@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { messages } from './messages';
+import Operations from './Operations.jsx';
 import './style.css';
 
 const { VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } = import.meta.env;
@@ -93,6 +94,7 @@ function Workspace({ token, copy, language }) {
           ))}
         </tbody>
       </table>
+      <Operations workspace={workspace} token={token} language={language} />
     </>
   );
 }
