@@ -92,6 +92,30 @@ def seed() -> None:
                      for alias, name, role, office in PERSONAS],
                 )
 
+            database.execute("""
+                insert into mf_orm.accounts (code, name, kind) values
+                    ('CASH', 'Cash on hand', 'asset'),
+                    ('LOAN', 'Loan principal receivable', 'asset'),
+                    ('INTEREST', 'Loan interest income', 'income'),
+                    ('LOSS', 'Loan loss expense', 'expense'),
+                    ('CAPITAL', 'Demo opening capital', 'equity')
+                on conflict do nothing
+            """)
+            database.execute("""
+                insert into mf_orm.projects (code, name) values ('DEMO', 'Demo microfinance')
+                on conflict do nothing
+            """)
+            database.execute("""
+                insert into mf_orm.loan_products (code, name, rate, installments)
+                values ('WEEKLY', 'Demo weekly loan', 10, 4)
+                on conflict do nothing
+            """)
+            database.execute("""
+                insert into mf_orm.field_groups (office_code, name, meeting_day)
+                values ('BR-MIR', 'Mirpur Demo Samity', 1), ('BR-SAV', 'Savar Demo Samity', 2)
+                on conflict do nothing
+            """)
+
     issuer = f"{status['API_URL']}/auth/v1"
     runtime_url = f"postgresql://mf_orm_reader:{quote(reader_password)}@127.0.0.1:55322/postgres"
     write_environment(runtime_env, {
