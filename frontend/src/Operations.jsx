@@ -61,12 +61,18 @@ function CommandForm({ action, office, data, token, language, onSaved }) {
       if (field === 'lines') {
         payload.lines = lines.map(id => Object.fromEntries(['account_code', 'debit', 'credit']
           .map(key => [key, form.get(`${id}-${key}`)])));
-      } else if (field === 'destination_group') {
-        payload.group_id = form.get(field);
-        payload.destination = data.destination_groups.find(group => group.id === payload.group_id).office_code;
-      } else {
+      } else if (field !== 'destination_group') {
         payload[field] = form.get(field);
       }
+    }
+    if (action === 'transfer-member') {
+      const group = data.destination_groups.find(item => item.id === form.get('destination_group'));
+      if (!group) {
+        setState({ pending: false, error: 'unavailable' });
+        return;
+      }
+      payload.group_id = group.id;
+      payload.destination = group.office_code;
     }
     const body = JSON.stringify(payload);
     if (retry.current?.body !== body) retry.current = { body, key: crypto.randomUUID() };
@@ -116,7 +122,7 @@ function Records({ title, columns, rows, t, onDetail, display }) {
     <h3>{t(title)}</h3>
     {rows.length ? <div className="table-scroll"><table aria-label={t(title)}>
       <thead><tr>{columns.map(key => <th key={key} scope="col">{t(key)}</th>)}{onDetail && <th scope="col">{t('details')}</th>}</tr></thead>
-      <tbody>{rows.map((row, index) => <tr key={row.id ?? row.code ?? row.number ?? index}>
+      <tbody>{rows.map(row => <tr key={row.id ?? row.code ?? row.number ?? row.month ?? row.day ?? row.position ?? row.voucher_id}>
         {columns.map(key => <td key={key}>{display?.(key, row[key]) ?? (row[key] == null ? '—' : String(row[key]))}</td>)}
         {onDetail && <td><button type="button" onClick={() => onDetail(row.id)}>{t('details')}</button></td>}
       </tr>)}</tbody>
@@ -134,7 +140,7 @@ function Detail({ detail, t }) {
   </>;
   if (detail.lines) return <Records title="vouchers" rows={detail.lines} columns={['account_code', 'debit', 'credit']} t={t} />;
   return <>
-    {detail.balance && <Records title="balance" rows={[detail.balance]} columns={['principal', 'interest']} t={t} />}
+    {detail.balance && <Records title="balance" rows={[{ ...detail.balance, id: detail.loan.id }]} columns={['principal', 'interest']} t={t} />}
     <Records title="schedule" rows={detail.schedule} columns={['number', 'due_date', 'principal', 'interest']} t={t} />
     <Records title="history" rows={detail.history} columns={['business_date', 'source', 'principal', 'interest']} t={t} />
   </>;
@@ -174,10 +180,13 @@ function OfficeOperations({ office, section, token, language }) {
   if (!load) return <p role="status">…</p>;
   if (load.error) return <p role="alert">{t('unavailable')}</p>;
   const { data } = load;
-  const actions = sections[section].filter(name => data.commands.includes(name));
+  const allowed = new Set(data.commands);
+  const actions = sections[section].filter(name => allowed.has(name));
+  const groupNames = new Map(data.groups.map(group => [group.id, group.name]));
+  const officerNames = new Map(data.officers.map(officer => [officer.user_id, officer.display_name]));
   const display = (key, value) => {
-    if (key === 'group_id') return data.groups.find(group => group.id === value)?.name;
-    if (key === 'officer_id') return data.officers.find(officer => officer.user_id === value)?.display_name;
+    if (key === 'group_id') return groupNames.get(value);
+    if (key === 'officer_id') return officerNames.get(value);
     if (key === 'meeting_day') return weekdays[value - 1]?.[language === 'bn' ? 1 : 0];
     if (key === 'active') return t(value ? 'active' : 'inactive');
     if (['kind', 'status', 'source'].includes(key) && value) return t(value);
