@@ -18,3 +18,22 @@ Build and validate each phase before moving to its dependents. The first client 
 ## Phase 1 contract
 
 Use a same-origin API path with a Vite development proxy. The browser signs in through Supabase Auth. FastAPI validates signed access tokens, loads active staff scope from a private Postgres schema, and exposes the authenticated workspace. A local-only bootstrap creates fictional Auth accounts and upserts the office hierarchy and memberships. Keep business records and financial commands in their later phases.
+
+## Implemented demo workflows
+
+- **Phase 2.** Branch groups and meeting days, credit-officer assignments, member enrollment and readmission, passbook issuance, holidays, and same-region member and group transfers with history.
+- **Phase 3.** Chart and project setup, balanced manual vouchers, separate approval and posting, linked reversals, posted ledger, trial balance, and branch month close.
+- **Phase 4.** Product terms, proposals and decisions, cash disbursement, weekly schedules, partial and full repayment, principal waivers, write-off, and linked corrections. Financial operations post to the same ledger.
+
+Additional Ascend variants remain in [feature parity](FEATURE_PARITY.md). Examples include fee handling, payroll-linked approvals, loan refinancing and rescheduling, collateral, and specialized products. Verification may place a variant in a follow-on implementation slice before the Phase 9 gate.
+
+## Remaining phases
+
+| Phase | Remaining work |
+|---|---|
+| 5 | Add ordinary and special savings products and accounts, deposits and withdrawals, adjustments, interest and refund policies, collection sheets, officer-to-cashier handover, reconciliation amendments, and daily close. Reconcile loan and savings cash to the ledger. |
+| 6 | Add branch submissions, regional receipt and cutoff tracking, period review, project mapping, and head-office consolidation. Tie a two-branch rollup to posted ledger snapshots. |
+| 7 | Add insurance policies, premiums and claims, fixed asset acquisition through depreciation and disposal, payroll, and officer targets and incentives. Verify each module’s downstream postings. |
+| 8 | Add operational and regulatory reports, bilingual printable outputs, synthetic import, simulated wallet and handheld workflows, scoped administration, and backup and recovery history. Validate retries and rejected rows. |
+| 9 | Resolve feature-matrix coverage gaps, complete the synthetic fixtures and repeatable demo reset, and rehearse both languages, staff permissions, reporting, and integration scenarios. |
+| 10 | Verify legacy financial rules and regulatory outputs with authorized evidence, certify required integrations, set production access and recovery controls, and agree on a fresh cutover that handles open Ascend obligations. |
