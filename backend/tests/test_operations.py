@@ -110,5 +110,8 @@ def test_member_transfer_and_financial_lifecycle(stack):
         return {row["code"]: Decimal(row["debit"]) - Decimal(row["credit"]) for row in rows}
     assert balance(trial)["LOAN"] == balance(trial_before).get("LOAN", 0)
     assert balance(trial)["LOSS"] - balance(trial_before).get("LOSS", 0) == Decimal("100.03")
+    run("record-handover", "cashier", business_date=business_date, group_id=group["id"],
+        officer_id=officer["user_id"], category="loan", received="0", reason="Reversed receipts")
+    run("close-day", business_date=business_date)
     run("close-period", business_date=business_date)
     assert run("draft-voucher", expected=409, **voucher_fields)["detail"] == "period_closed"

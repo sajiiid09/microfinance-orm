@@ -24,7 +24,8 @@ PERSONAS = (
     ("accountant", "Demo accountant", "accountant", "BR-SAV"),
     ("regional", "Demo regional manager", "regional_manager", "REG-DHK"),
     ("head", "Demo head office", "head_office", "HQ"),
-    ("specialist", "Demo specialist", "specialist", "HQ"),
+    ("specialist", "Demo specialist", "specialist", "BR-MIR"),
+    ("savar-credit", "Demo Savar credit officer", "credit_officer", "BR-SAV"),
     ("admin", "Demo administrator", "administrator", "HQ"),
 )
 DEMO_PASSWORD = "Local-Demo-Only-2026!"
@@ -98,7 +99,21 @@ def seed() -> None:
                     ('LOAN', 'Loan principal receivable', 'asset'),
                     ('INTEREST', 'Loan interest income', 'income'),
                     ('LOSS', 'Loan loss expense', 'expense'),
-                    ('CAPITAL', 'Demo opening capital', 'equity')
+                    ('CAPITAL', 'Demo opening capital', 'equity'),
+                    ('SAVINGS', 'Ordinary savings liability', 'liability'),
+                    ('SPECIAL_SAV', 'Special savings liability', 'liability'),
+                    ('SAV_INT_EXP', 'Savings interest expense', 'expense'),
+                    ('SAV_ADJUST', 'Savings adjustments', 'expense'),
+                    ('INS_PREMIUM', 'Insurance premium income', 'income'),
+                    ('INS_CLAIM', 'Insurance claim expense', 'expense'),
+                    ('ASSETS', 'Fixed assets at cost', 'asset'),
+                    ('ACC_DEPR', 'Accumulated depreciation', 'asset'),
+                    ('DEPR_EXP', 'Depreciation expense', 'expense'),
+                    ('ASSET_GAIN', 'Asset disposal gain', 'income'),
+                    ('ASSET_LOSS', 'Asset disposal loss', 'expense'),
+                    ('SALARY_EXP', 'Salary expense', 'expense'),
+                    ('PAYROLL_PAY', 'Payroll deductions payable', 'liability'),
+                    ('INCENTIVE_EXP', 'Officer incentive expense', 'expense')
                 on conflict do nothing
             """)
             database.execute("""
@@ -116,6 +131,18 @@ def seed() -> None:
                 on conflict do nothing
             """)
 
+            database.execute("""
+                insert into mf_orm.savings_products (code, name, kind, rate, term_months) values
+                    ('ORD', 'Demo ordinary savings', 'ordinary', 6, 0),
+                    ('FIXED', 'Demo special deposit', 'special', 12, 6)
+                on conflict do nothing
+            """)
+            database.execute("""
+                insert into mf_orm.insurance_products (code, name, premium, benefit_limit)
+                values ('HEALTH', 'Demo health cover', 50, 1500)
+                on conflict do nothing
+            """)
+
     issuer = f"{status['API_URL']}/auth/v1"
     runtime_url = f"postgresql://mf_orm_reader:{quote(reader_password)}@127.0.0.1:55322/postgres"
     write_environment(runtime_env, {
@@ -126,7 +153,7 @@ def seed() -> None:
     write_environment(frontend_env, {
         "VITE_SUPABASE_URL": status["API_URL"], "VITE_SUPABASE_PUBLISHABLE_KEY": public_key,
     })
-    print("Demo workspaces seeded for eight staff personas.")
+    print("Demo workspaces seeded for nine staff accounts.")
 
 
 def write_environment(path: Path, values: dict[str, str]) -> None:

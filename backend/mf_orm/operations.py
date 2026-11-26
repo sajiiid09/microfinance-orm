@@ -14,6 +14,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from . import accounting as a
+from . import assets, collections, consolidation, insurance, payroll, savings
 from . import field as f
 from . import lending as l
 from .identity import Settings, Workspace, load_workspace, settings, staff_id
@@ -26,6 +27,9 @@ FIELD_WRITERS = SUPERVISORS | {"credit_officer"}
 FINANCE = MANAGERS | {"accountant"}
 CASHIERS = FINANCE | {"cashier"}
 LOAN_READERS = FIELD_WRITERS | CASHIERS
+SPECIALISTS = MANAGERS | {"specialist"}
+SPECIALIST_READERS = SPECIALISTS | CASHIERS | SUPERVISORS
+HEAD_REVIEWERS = {"head_office", "administrator"}
 
 COMMANDS = {
     "create-group": (f.Group, f.create_group, FIELD_WRITERS),
@@ -53,6 +57,35 @@ COMMANDS = {
     "waive-loan": (l.Amount, partial(l.service, action="waiver"), MANAGERS),
     "write-off-loan": (l.LoanDated, partial(l.service, action="write_off"), MANAGERS),
     "correct-loan": (l.Correction, l.correct, FINANCE),
+    "create-savings-product": (savings.Product, savings.product, MANAGERS),
+    "open-savings": (savings.OpenAccount, savings.open_account, FIELD_WRITERS | CASHIERS),
+    "deposit-savings": (savings.Amount, partial(savings.transact, action="deposit"), CASHIERS),
+    "withdraw-savings": (savings.Amount, partial(savings.transact, action="withdrawal"), CASHIERS),
+    "refund-savings": (savings.AccountDate, partial(savings.transact, action="refund"), CASHIERS),
+    "adjust-savings": (savings.Adjustment, partial(savings.transact, action="adjustment"), FINANCE),
+    "credit-savings-interest": (savings.AccountDate, partial(savings.transact, action="interest"), FINANCE),
+    "record-handover": (collections.Handover, collections.handover, CASHIERS),
+    "close-day": (a.Dated, collections.close_day, SUPERVISORS),
+    "map-project": (consolidation.Mapping, consolidation.mapping, MANAGERS),
+    "submit-branch": (a.Dated, consolidation.submit, FINANCE | {"supervisor"}),
+    "receive-branch": (a.Dated, partial(consolidation.transition, stage="receive"), {"regional_manager"}),
+    "review-branch": (a.Dated, partial(consolidation.transition, stage="review"), HEAD_REVIEWERS),
+    "create-insurance-product": (insurance.Product, insurance.product, SPECIALISTS),
+    "open-policy": (insurance.Policy, insurance.open_policy, SPECIALISTS),
+    "collect-premium": (insurance.Premium, insurance.premium, CASHIERS),
+    "file-claim": (insurance.Claim, insurance.file_claim, SPECIALISTS),
+    "approve-claim": (insurance.Decision, partial(insurance.decide, approve=True), SUPERVISORS),
+    "reject-claim": (insurance.Decision, partial(insurance.decide, approve=False), SUPERVISORS),
+    "pay-claim": (insurance.Payout, insurance.pay, CASHIERS),
+    "acquire-asset": (assets.Acquisition, assets.acquire, FINANCE),
+    "depreciate-asset": (assets.AssetDate, assets.depreciate, FINANCE),
+    "dispose-asset": (assets.Disposal, assets.dispose, FINANCE),
+    "prepare-payroll": (payroll.Run, payroll.run, SPECIALISTS | FINANCE),
+    "approve-payroll": (payroll.Approval, payroll.approve, SUPERVISORS),
+    "pay-payroll": (payroll.Payment, payroll.pay, CASHIERS),
+    "set-officer-target": (payroll.Target, payroll.target, SUPERVISORS),
+    "pay-incentive": (payroll.Incentive, payroll.incentive, FINANCE),
+
 }
 
 
@@ -215,8 +248,16 @@ def operations(office: str, user: User, config: Config):
             result["periods"] = ctx.execute(
                 "select month from closed_periods where office_code = %s order by month desc", (office,),
             ).fetchall()
-        if role in LOAN_READERS:
+        if role in LOAN_READERS | SPECIALIST_READERS:
             result["projects"] = ctx.execute("select * from projects order by code").fetchall()
+        if role in LOAN_READERS:
+            result["savings_products"] = ctx.execute("select * from savings_products order by code").fetchall()
+            result["savings_accounts"] = savings.accounts(ctx)
+            result["closed_days"] = ctx.execute("select business_date, collection_total from closed_days "
+                                                "where office_code = %s order by business_date desc", (office,)).fetchall()
+        if role in SPECIALIST_READERS:
+            result.update(specialist_records(ctx))
+        if role in LOAN_READERS:
             result["products"] = ctx.execute("select * from loan_products order by code").fetchall()
             result["loans"] = ctx.execute(
                 "select l.id, l.member_id, l.product_code, l.project_code, l.status, "
@@ -257,3 +298,75 @@ def voucher(office: str, voucher_id: UUID, user: User, config: Config):
             "lines": ctx.execute("select * from voucher_lines where voucher_id = %s order by position",
                                  (voucher_id,)).fetchall(),
         })
+
+def specialist_records(ctx):
+    result = {
+        "insurance_products": ctx.execute("select * from insurance_products order by code").fetchall(),
+        "employees": ctx.execute("select user_id, display_name from staff where office_code = %s and active "
+                                 "order by display_name", (ctx.office,)).fetchall(),
+    }
+    queries = {
+        "insurance_policies": """
+            select p.*, m.name as member_name,
+                (select count(*) from insurance_premiums i where i.policy_id = p.id) as premiums_paid
+            from insurance_policies p join members m on m.id = p.member_id
+            where p.office_code = %s order by m.name, p.id
+        """,
+        "insurance_claims": """
+            select c.*, m.name as member_name from insurance_claims c
+            join insurance_policies p on p.id = c.policy_id join members m on m.id = p.member_id
+            where c.office_code = %s order by c.claim_date desc, c.id
+        """,
+        "assets": """
+            select a.*, coalesce(sum(d.amount),0.00) as depreciation,
+                case when a.disposed_on is null then a.cost - coalesce(sum(d.amount),0.00)
+                     else 0.00 end as carrying_value
+            from assets a left join depreciation_entries d on d.asset_id = a.id
+            where a.office_code = %s group by a.id order by a.code
+        """,
+        "payroll_runs": """
+            select p.*, s.display_name, p.gross-p.deductions as net,
+                case when p.voucher_id is not null then 'paid' when p.approved_by is not null
+                     then 'approved' else 'draft' end as status
+            from payroll_runs p join staff s on s.user_id = p.employee_id
+            where p.office_code = %s order by p.month desc, s.display_name
+        """,
+        "officer_targets": """
+            select t.*, s.display_name from officer_targets t join staff s on s.user_id = t.officer_id
+            where t.office_code = %s order by t.month desc, s.display_name
+        """,
+    }
+    for key, query in queries.items():
+        if key in {"payroll_runs", "officer_targets"} and ctx.workspace.role not in FINANCE | SUPERVISORS | SPECIALISTS | {"cashier"}:
+            continue
+        result[key] = ctx.execute(query, (ctx.office,)).fetchall()
+    return result
+
+
+@router.get("/operations/{office}/collection-sheet")
+def collection_sheet(office: str, day: date, user: User, config: Config):
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office)
+        ctx.role(LOAN_READERS)
+        handovers = ctx.execute(
+            """select h.*, g.name, s.display_name from cash_handovers h join field_groups g on g.id = h.group_id
+               join staff s on s.user_id = h.officer_id where h.office_code = %s and h.business_date = %s
+               order by g.name, h.category, h.version desc""", (office, day),
+        ).fetchall()
+        return encode({"collection_sheet": collections.sheet(ctx, day), "handover_history": handovers})
+
+
+@router.get("/operations/{office}/savings/{savings_id}")
+def savings_statement(office: str, savings_id: UUID, user: User, config: Config):
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office)
+        ctx.role(LOAN_READERS)
+        return encode({"savings_statement": savings.statement(ctx, savings_id)})
+
+
+@router.get("/operations/{office}/consolidation")
+def consolidated(office: str, day: date, user: User, config: Config):
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office)
+        ctx.role(FINANCE | SUPERVISORS)
+        return encode(consolidation.overview(ctx, day))

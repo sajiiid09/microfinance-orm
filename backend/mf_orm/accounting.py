@@ -56,9 +56,24 @@ def open_period(ctx, day):
     closed = ctx.execute("select 1 from closed_periods where office_code = %s and month = %s",
                          (ctx.office, day.replace(day=1))).fetchone()
     ctx.require(not closed, "period_closed")
+    day_closed = ctx.execute("select 1 from closed_days where office_code = %s and business_date = %s",
+                             (ctx.office, day)).fetchone()
+    ctx.require(not day_closed, "day_closed")
 
 
 def close(ctx, body):
+    month = body.business_date.replace(day=1)
+    pending = ctx.execute(
+        """select 1 from collection_receipts r where r.office_code = %s
+            and r.business_date >= %s and r.business_date < %s + interval '1 month'
+            and not exists (select 1 from closed_days c where c.office_code = r.office_code
+                            and c.business_date = r.business_date)
+            union all
+            select 1 from vouchers where office_code = %s and status <> 'posted'
+            and business_date >= %s and business_date < %s + interval '1 month' limit 1""",
+        (ctx.office, month, month) * 2,
+    ).fetchone()
+    ctx.require(not pending, "open_work_prevents_month_close")
     return ctx.insert("closed_periods", office_code=ctx.office,
                       month=body.business_date.replace(day=1), actor=ctx.actor)
 

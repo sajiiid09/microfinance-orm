@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import Field
 
 from .accounting import Dated, Line, Money, ZERO, journal, reverse_journal
+from .collections import receipt
 from .field import Code, Label, MemberCommand, OfficeCommand
 
 CENT = Decimal("0.01")
@@ -141,6 +142,9 @@ def service(ctx, body, action):
         lines = [Line(account_code="LOSS", debit=principal), Line(account_code="LOAN", credit=principal)]
     voucher = journal(ctx, body.business_date, loan["project_code"], f"Loan {loan['id']}", lines, source=action)
     ctx.insert("loan_events", voucher_id=voucher["id"], loan_id=loan["id"], principal=principal, interest=interest)
+    if action == "repayment":
+        member = ctx.row("members", loan["member_id"])
+        receipt(ctx, voucher, member["group_id"], "loan", body.amount)
     if principal == due["principal"] and interest == due["interest"]:
         status = "written_off" if action == "write_off" else "settled"
         ctx.execute("update loans set status = %s where id = %s", (status, loan["id"]))
@@ -175,6 +179,12 @@ def correct(ctx, body):
     voucher = reverse_journal(ctx, original, body.business_date, body.reason)
     ctx.insert("loan_events", voucher_id=voucher["id"], loan_id=loan["id"],
                principal=-event["principal"], interest=-event["interest"])
+    original_receipt = ctx.execute("select * from collection_receipts where voucher_id = %s",
+                                   (original["id"],)).fetchone()
+    if original["source"] == "repayment":
+        member = ctx.row("members", loan["member_id"])
+        group_id = original_receipt["group_id"] if original_receipt else member["group_id"]
+        receipt(ctx, voucher, group_id, "loan", -(event["principal"] + event["interest"]))
     ctx.execute("update loans set status = 'active' where id = %s", (loan["id"],))
     return voucher
 

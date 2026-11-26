@@ -113,6 +113,9 @@ def transfer(ctx, body):
 
 
 def move_member(ctx, member, destination, group_id, reason):
+    savings = ctx.execute("select 1 from savings_accounts where member_id = %s and refunded_on is null",
+                          (member["id"],)).fetchone()
+    ctx.require(not savings, "open_savings_prevent_transfer")
     ctx.execute("update members set office_code = %s, group_id = %s where id = %s",
                 (destination, group_id, member["id"]))
     return ctx.insert("member_transfers", member_id=member["id"], source_group=member["group_id"],

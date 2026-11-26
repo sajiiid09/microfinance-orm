@@ -43,7 +43,8 @@ def test_health_and_auth_required(stack):
     ("accountant", "accountant", ["BR-SAV"]),
     ("regional", "regional_manager", ["REG-DHK", "BR-MIR", "BR-SAV"]),
     ("head", "head_office", ["HQ", "REG-DHK", "BR-MIR", "BR-SAV"]),
-    ("specialist", "specialist", ["HQ"]),
+    ("specialist", "specialist", ["BR-MIR"]),
+    ("savar-credit", "credit_officer", ["BR-SAV"]),
     ("admin", "administrator", ["HQ", "REG-DHK", "BR-MIR", "BR-SAV"]),
 ])
 def test_workspace_scope(stack, alias, role, offices):
