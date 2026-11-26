@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { fields, sections, tables, translate } from './operationCatalog.js';
 
 const dates = new Set(['business_date', 'day', 'joined_on', 'issued_on']);
-const money = new Set(['amount', 'principal', 'rate']);
+const money = new Set(['amount', 'principal', 'rate', 'received', 'premium',
+  'benefit_limit', 'cost', 'proceeds', 'gross', 'deductions', 'target']);
+const integers = new Set(['installments', 'term_months', 'useful_months']);
+const selectors = {
+  savings_id: ['savings_accounts', row => `${row.member_name} · ${row.product_code}`],
+  policy_id: ['insurance_policies', row => `${row.member_name} · ${row.product_code}`],
+  claim_id: ['insurance_claims', row => `${row.member_name} · ${row.claim_date} · ${row.amount}`],
+  asset_id: ['assets', row => `${row.code} · ${row.name}`],
+  payroll_id: ['payroll_runs', row => `${row.display_name} · ${row.month}`],
+  target_id: ['officer_targets', row => `${row.display_name} · ${row.month}`],
+};
 const weekdays = [
   ['Monday', 'সোমবার'], ['Tuesday', 'মঙ্গলবার'], ['Wednesday', 'বুধবার'],
   ['Thursday', 'বৃহস্পতিবার'], ['Friday', 'শুক্রবার'], ['Saturday', 'শনিবার'],
@@ -20,16 +30,27 @@ async function request(path, token, config = {}) {
 
 function choices(field, data, action, language) {
   const codes = rows => rows?.map(row => [row.code, `${row.code} · ${row.name}`]) ?? [];
+  if (selectors[field]) {
+    const [key, label] = selectors[field];
+    return data[key]?.map(row => [row.id, `${label(row)} · ${row.id.slice(0, 8)}`]) ?? [];
+  }
+  const translated = values => values.map(value => [value, translate(language, value)]);
   switch (field) {
     case 'meeting_day': return weekdays.map((day, index) => [index + 1, day[language === 'bn' ? 1 : 0]]);
-    case 'kind': return ['asset', 'liability', 'equity', 'income', 'expense'].map(value => [value, translate(language, value)]);
+    case 'kind': return translated(action === 'create-savings-product'
+      ? ['ordinary', 'special'] : ['asset', 'liability', 'equity', 'income', 'expense']);
+    case 'direction': return translated(['increase', 'decrease']);
+    case 'category': return [['loan', translate(language, 'loan')], ['savings', translate(language, 'savings_accounts')]];
+    case 'employee_id': return data.employees?.map(row => [row.user_id, row.display_name]) ?? [];
     case 'destination': return data.destination_branches?.map(row => [row.code, row[`name_${language}`]]) ?? [];
-    case 'group_id': return data.groups.filter(row => row.active).map(row => [row.id, row.name]);
+    case 'group_id': return data.groups.filter(row => row.active || action === 'record-handover').map(row => [row.id, row.name]);
     case 'destination_group': return data.destination_groups?.map(row => [row.id, `${row.office_code} · ${row.name}`]) ?? [];
     case 'officer_id': return data.officers.map(row => [row.user_id, row.display_name]);
     case 'member_id': return data.members.map(row => [row.id, row.name]);
-    case 'project_code': return codes(data.projects);
-    case 'product_code': return codes(data.products);
+    case 'project_code':
+    case 'consolidated_code': return codes(data.projects);
+    case 'product_code': return codes(action === 'open-savings' ? data.savings_products
+      : action === 'open-policy' ? data.insurance_products : data.products);
     case 'account_code': return codes(data.accounts);
     case 'loan_id': return data.loans?.map(row => [row.id, `${row.member_name} · ${row.product_code} · ${row.status} · ${row.id.slice(0, 8)}`]) ?? [];
     case 'voucher_id': return (action === 'correct-loan' ? data.loan_vouchers : data.vouchers)
@@ -61,7 +82,7 @@ function CommandForm({ action, office, data, token, language, onSaved }) {
       if (field === 'lines') {
         payload.lines = lines.map(id => Object.fromEntries(['account_code', 'debit', 'credit']
           .map(key => [key, form.get(`${id}-${key}`)])));
-      } else if (field !== 'destination_group') {
+      } else if (field !== 'destination_group' && (field !== 'nominee' || form.get(field))) {
         payload[field] = form.get(field);
       }
     }
@@ -106,8 +127,8 @@ function CommandForm({ action, office, data, token, language, onSaved }) {
         const options = choices(field, data, action, language);
         return <label key={field}>{t(field)}
           {options ? <Select name={field} options={options} />
-            : <input name={field} type={dates.has(field) ? 'date' : money.has(field) || field === 'installments' ? 'number' : 'text'}
-              min={money.has(field) ? 0 : undefined} step={money.has(field) ? '.01' : undefined} required={field !== 'phone'} />}
+            : <input name={field} type={dates.has(field) ? 'date' : money.has(field) || integers.has(field) ? 'number' : 'text'}
+              min={money.has(field) && field !== 'received' ? 0 : undefined} step={money.has(field) ? '.01' : undefined} required={!['phone', 'nominee'].includes(field)} />}
         </label>;
       })}
       <button type="submit">{t('submit')}</button>
@@ -122,7 +143,7 @@ function Records({ title, columns, rows, t, onDetail, display }) {
     <h3>{t(title)}</h3>
     {rows.length ? <div className="table-scroll"><table aria-label={t(title)}>
       <thead><tr>{columns.map(key => <th key={key} scope="col">{t(key)}</th>)}{onDetail && <th scope="col">{t('details')}</th>}</tr></thead>
-      <tbody>{rows.map(row => <tr key={row.id ?? row.code ?? row.number ?? row.month ?? row.day ?? row.position ?? row.voucher_id}>
+      <tbody>{rows.map(row => <tr key={row.id ?? row.code ?? row.number ?? row.month ?? row.day ?? row.position ?? row.voucher_id ?? row.business_date}>
         {columns.map(key => <td key={key}>{display?.(key, row[key]) ?? (row[key] == null ? '—' : String(row[key]))}</td>)}
         {onDetail && <td><button type="button" onClick={() => onDetail(row.id)}>{t('details')}</button></td>}
       </tr>)}</tbody>
@@ -130,13 +151,33 @@ function Records({ title, columns, rows, t, onDetail, display }) {
   </section>;
 }
 
-function Detail({ detail, t }) {
+function Detail({ detail, t, language }) {
   if (!detail) return null;
   if (detail.error) return <p role="alert">{t('unavailable')}</p>;
   if (detail.entries) return <>
     <Records title="trial_balance" rows={detail.trial_balance} columns={['code', 'name', 'debit', 'credit']} t={t} />
     <Records title="entries" rows={detail.entries.map(({ id, position, ...row }) => ({ ...row, id: `${id}-${position}` }))}
       columns={['business_date', 'account_code', 'memo', 'debit', 'credit']} t={t} />
+  </>;
+  if (detail.savings_statement) return <Records title="savings_statement" rows={detail.savings_statement}
+    columns={['business_date', 'source', 'memo', 'amount']} t={t} />;
+  if (detail.collection_sheet) return <>
+    <Records title="collection_sheet" rows={detail.collection_sheet.map(row => ({
+      ...row, id: `${row.group_id}/${row.category}`, reconciled: t(row.reconciled ? 'reconciled' : 'unreconciled'),
+    }))} columns={['name', 'category', 'expected', 'received', 'reconciled', 'version']} t={t} />
+    <Records title="handover_history" rows={detail.handover_history}
+      columns={['name', 'display_name', 'category', 'version', 'expected', 'received', 'reason']} t={t} />
+  </>;
+  if (detail.branches) return <>
+    <Records title="branches" rows={detail.branches.map(row => ({
+      ...row, name: row[`name_${language}`], status: t(row.status),
+    }))} columns={['code', 'name', 'status']} t={t} />
+    <Records title="snapshots" rows={detail.snapshots.map(row => ({
+      ...row, id: `${row.office_code}/${row.project_code}/${row.account_code}`,
+    }))} columns={['office_code', 'project_code', 'account_code', 'debit', 'credit']} t={t} />
+    <Records title="consolidated" rows={detail.consolidated.map(row => ({
+      ...row, id: `${row.project_code}/${row.account_code}`,
+    }))} columns={['project_code', 'account_code', 'debit', 'credit']} t={t} />
   </>;
   if (detail.lines) return <Records title="vouchers" rows={detail.lines} columns={['account_code', 'debit', 'credit']} t={t} />;
   return <>
@@ -194,7 +235,8 @@ function OfficeOperations({ office, section, token, language }) {
   };
 
   return <>
-    {section === 'lending' && <p className="role">{t('demo')}</p>}
+    {['lending', 'savings', 'insurance', 'fixed_assets', 'payroll'].includes(section)
+      && <p className="role">{t('operational_demo')}</p>}
     {actions.length > 0 && <section className="operation-panel">
       <label>{t('action')}<Select name="action" value={action}
         options={actions.map(name => [name, t(name)])} onChange={event => setAction(event.target.value)} /></label>
@@ -207,12 +249,24 @@ function OfficeOperations({ office, section, token, language }) {
     </section>}
     {Object.entries(tables[section]).filter(([key]) => data[key]).map(([key, columns]) =>
       <Records key={key} title={key} columns={columns} rows={data[key]} t={t} display={display}
-        onDetail={['vouchers', 'loans'].includes(key) ? id => show(`${key}/${id}`) : undefined} />)}
+        onDetail={key === 'savings_accounts' ? id => show(`savings/${id}`)
+          : ['vouchers', 'loans'].includes(key) ? id => show(`${key}/${id}`) : undefined} />)}
     {section === 'accounting' && data.accounts && <div className="ledger-controls">
       <label>{t('through')}<input type="date" value={through} onChange={event => setThrough(event.target.value)} /></label>
       <button type="button" onClick={() => show(through ? `ledger?through=${through}` : 'ledger')}>{t('ledger')}</button>
     </div>}
-    <Detail detail={detail} t={t} />
+    {((section === 'savings' && data.savings_accounts) || (section === 'consolidation' && data.periods))
+      && <div className="ledger-controls">
+        <label>{t(section === 'savings' ? 'day' : 'month')}
+          <input type={section === 'savings' ? 'date' : 'month'} value={through}
+            onChange={event => setThrough(event.target.value)} />
+        </label>
+        <button type="button" disabled={!through} onClick={() => show(section === 'savings'
+          ? `collection-sheet?day=${through}` : `consolidation?day=${through}-01`)}>
+          {t(section === 'savings' ? 'collection_sheet' : 'consolidated')}
+        </button>
+      </div>}
+    <Detail detail={detail} t={t} language={language} />
   </>;
 }
 
