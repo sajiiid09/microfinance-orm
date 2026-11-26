@@ -16,3 +16,7 @@
 For each material legacy rule, record the Ascend build, office and role, inputs, workflow, expected amounts and dates, record or report identifiers, and MF-ORM comparison results. Use authorized exports and keep them outside demo fixtures and source control. Check loan allocation and interest, savings lifecycle, loss and depreciation calculations, insurance and payroll rules, daily and period closing, and ledger ties across offices. Obtain domain-owner approval for unresolved variants, supported partner formats and the handling of open Ascend obligations.
 
 Verify required provider integrations against approved specifications or sandboxes, rehearsal of backup and restore, production access and deployment isolation, and the fresh-start operating process. Demo approval is tracked independently from production readiness.
+
+## Phases 5–7 local integration check
+
+Run the backend suite against the migrated and seeded local Supabase stack. The combined scenario exercises savings deposits with retry, withdrawal and adjustment, special deposit maturity, interest uniqueness, claim eligibility and payout, payroll approval and payout, depreciation and disposal, incentive settlement, and branch access. It checks collection amendment history, rejects closing an unreconciled day, and ties both reviewed snapshots to source journal lines by project. The scenario uses synthetic records in isolated future months of the local demo database.

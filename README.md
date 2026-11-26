@@ -2,7 +2,7 @@
 
 MF-ORM is a browser-based microfinance and accounting suite for a Bangladeshi institution. The first delivery is a staff-facing client demo with all business modules enabled and synthetic data throughout.
 
-The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–4 provide staff sign-in, scoped field operations, accounting, and illustrative loan servicing. The supplied Ascend reference artifacts stay outside Git.
+The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–7 provide staff sign-in, scoped field operations, accounting, lending, savings and cash reconciliation, consolidation, and specialist workflows. The supplied Ascend reference artifacts stay outside Git.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ supabase migration up
 (cd frontend && npm ci)
 ```
 
-The local-only seed creates eight fictional Auth accounts and upserts their staff and office records. It writes ignored environment files for both applications and rotates the local database reader credential. Restart the API after rerunning it.
+The local-only seed creates nine fictional Auth accounts and upserts their staff and office records. It writes ignored environment files for both applications and rotates the local database reader credential. Restart the API after rerunning it.
 
 Start the API and frontend in separate terminals from the repository root.
 
@@ -24,14 +24,14 @@ Start the API and frontend in separate terminals from the repository root.
 (cd frontend && npm run dev)
 ```
 
-Open `http://127.0.0.1:5173`. Use `credit@mf-orm.example` for Mirpur branch access or `admin@mf-orm.example` for the full office tree. The local demo password is `Local-Demo-Only-2026!`. Additional aliases are `cashier`, `supervisor`, `accountant`, `regional`, `head`, and `specialist`, with the same domain. The language selector persists across reloads.
+Open `http://127.0.0.1:5173`. Use `credit@mf-orm.example` for Mirpur branch access or `admin@mf-orm.example` for the full office tree. The local demo password is `Local-Demo-Only-2026!`. Additional aliases are `cashier`, `supervisor`, `accountant`, `regional`, `head`, `specialist`, and `savar-credit`, with the same domain. The language selector persists across reloads.
 
 ```sh
 (cd backend && uv run --locked python -m pytest)
 (cd frontend && npm run build)
 ```
 
-The integration tests use the seeded local Supabase project and create uniquely named synthetic records in future test months. The seed also creates starter samities, a project, the demo chart, and a weekly loan product. Stop the local stack with `supabase stop` when finished.
+The integration tests use the seeded local Supabase project and create uniquely named synthetic records in future test months. The seed also creates starter samities, a project, the demo chart, and loan, savings, and insurance products. Stop the local stack with `supabase stop` when finished.
 
 ## Documentation
 
@@ -41,6 +41,7 @@ The integration tests use the seeded local Supabase project and create uniquely 
 | [Architecture](ARCHITECTURE.md) | Runtime, interfaces, and data boundaries |
 | [Implementation plan](PLAN.md) | Milestones, dependencies, and exit criteria |
 | [Feature parity](FEATURE_PARITY.md) | Ascend evidence and demo coverage |
+| [Ascend evidence for Phases 5–7](REA_PHASES_5_7.md) | Static REA findings and open parity questions |
 | [Domain rules](DOMAIN_RULES.md) | Financial invariants and unresolved legacy behavior |
 | [Demo](DEMO.md) | Personas, synthetic scenarios, and walkthrough |
 | [Verification](VERIFICATION.md) | Release checks and evidence requirements |

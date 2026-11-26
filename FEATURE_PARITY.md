@@ -25,3 +25,7 @@ Each row is an implementation and verification queue. Split rows into individual
 | Transfer, setup, and conversion | Docs, release notes, Access support files, and conversion utilities | Show transfer status and shared-database consolidation, synthetic import validation with rejected-row feedback, application release notices, and operator-visible backup and recovery history. Confirm any still-required external exchange format. |
 
 Reference files are under `ASCEND_Update/Others` and `ASCEND_Update/Bin`. The loose update launcher reports assembly version 3.1.1.0. Record the actual running build and role with each verification. The database backup and schema archives are encrypted. Use authorized walkthroughs and sanitized output comparisons for procedure-backed rules. See [domain rules](DOMAIN_RULES.md).
+
+## Phase 5–7 evidence and coverage
+
+See [REA findings for Phases 5–7](REA_PHASES_5_7.md) for the implemented workflow slices, binary evidence, and outstanding variants. The current synthetic slices cover ordinary and special savings, loan and savings cash settlement, closed-month financial consolidation, insurance, fixed assets, payroll, and collection-based incentives. A shipped-resource name establishes the presence of a workflow, while production rules and exact variant coverage require the running build and comparison outputs.
