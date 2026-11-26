@@ -31,10 +31,12 @@ Use a same-origin API path with a Vite development proxy. The browser signs in t
 
 Additional Ascend variants remain in [feature parity](FEATURE_PARITY.md). Examples include fee handling, payroll-linked approvals, loan refinancing and rescheduling, collateral, and specialized products. [REA findings](REA_PHASES_5_7.md) track additional savings, consolidation and specialist variants. Verification may place a variant in a follow-on implementation slice before the Phase 9 gate.
 
-## Remaining phases
+## Delivery and readiness status
 
-| Phase | Remaining work |
-|---|---|
-| 8 | Add operational and regulatory reports, bilingual printable outputs, synthetic import, simulated wallet and handheld workflows, scoped administration, and backup and recovery history. Validate retries and rejected rows. |
-| 9 | Resolve feature-matrix coverage gaps, complete the synthetic fixtures and repeatable demo reset, and rehearse both languages, staff permissions, reporting, and integration scenarios. |
-| 10 | Verify legacy financial rules and regulatory outputs with authorized evidence, certify required integrations, set production access and recovery controls, and agree on a fresh cutover that handles open Ascend obligations. |
+| Phase | Implemented | Still open |
+|---|---|---|
+| 8 | Branch reports, bilingual print and CSV, illustrative PKSF and MRA samples, synthetic member and handheld imports, simulated wallet, branch staff administration, and local recovery history | Exact regulatory, reporting, permissions, and partner variants in [feature parity](FEATURE_PARITY.md) |
+| 9 | Isolated resettable presentation stack and a repeatable synthetic workflow across two reviewed branches | Complete remaining feature variants and obtain client acceptance of the walkthrough |
+| 10 | Application-data restore rehearsal, readiness endpoint, startup and release gates, and a cutover runbook | Authorized production evidence, live integrations, hosted recovery, handling of open obligations, and institutional sign-off |
+
+See [production readiness](PRODUCTION.md) for release keys and owners.

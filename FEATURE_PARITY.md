@@ -29,3 +29,18 @@ Reference files are under `ASCEND_Update/Others` and `ASCEND_Update/Bin`. The lo
 ## Phase 5–7 evidence and coverage
 
 See [REA findings for Phases 5–7](REA_PHASES_5_7.md) for the implemented workflow slices, binary evidence, and outstanding variants. The current synthetic slices cover ordinary and special savings, loan and savings cash settlement, closed-month financial consolidation, insurance, fixed assets, payroll, and collection-based incentives. A shipped-resource name establishes the presence of a workflow, while production rules and exact variant coverage require the running build and comparison outputs.
+
+## Presentation coverage and open variants
+
+The dedicated presentation fixtures demonstrate only the implemented coverage below. Other discovered capabilities are still included in the parity queue.
+
+| Area | Rehearsed or implemented coverage | Open coverage |
+|---|---|---|
+| Members and field | Member and group enrollment, passbooks, calendars, transfers | Fee handling, detailed profiles, referrals, audit and field variants |
+| Lending and savings | Core lifecycle, adjustments, special maturity refund, reconciled receipts | Collateral, refinance, reschedule, product exceptions, batch group input, savings transfers and certificates |
+| Finance and consolidation | Balanced voucher workflow, posted ledger, monthly snapshots | Alternate voucher and currency rules, interoffice exceptions, statement and portfolio variants |
+| Specialist | Claims and payment, depreciation and disposal, payroll and incentives | Family and benefit variants, supplier credit, asset transfers, statutory payroll, allowance and revocation |
+| Reports and exchange | Operational reports, illustrative regulatory samples, bilingual print and CSV, synthetic import and provider retries | Exact regulatory variants, partner formats and certified live integration |
+| Administration and continuity | Scoped branch staff administration, local application-data rehearsal and demo reset | Custom permission groups, hosted Auth and data recovery, access review and production cutover |
+
+See [REA Phases 8–10](REA_PHASES_8_10.md) for static evidence supporting the delivery workflows. Full client parity acceptance and production approval remain open.

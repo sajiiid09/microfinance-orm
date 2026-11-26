@@ -2,7 +2,7 @@
 
 MF-ORM is a browser-based microfinance and accounting suite for a Bangladeshi institution. The first delivery is a staff-facing client demo with all business modules enabled and synthetic data throughout.
 
-The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–7 provide staff sign-in, scoped field operations, accounting, lending, savings and cash reconciliation, consolidation, and specialist workflows. The supplied Ascend reference artifacts stay outside Git.
+The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–7 provide staff sign-in, scoped field operations, accounting, lending, savings and cash reconciliation, consolidation, specialist workflows, reporting, and simulated integrations. The supplied Ascend reference artifacts stay outside Git.
 
 ## Run locally
 
@@ -33,6 +33,16 @@ Open `http://127.0.0.1:5173`. Use `credit@mf-orm.example` for Mirpur branch acce
 
 The integration tests use the seeded local Supabase project and create uniquely named synthetic records in future test months. The seed also creates starter samities, a project, the demo chart, and loan, savings, and insurance products. Stop the local stack with `supabase stop` when finished.
 
+## Presentation and recovery
+
+Use the [separate presentation stack](DEMO.md#repeatable-presentation-stack) for rehearsals and repeatable fixture reset. For a local recovery rehearsal, install PostgreSQL 17 or newer client and server tools and run:
+
+```sh
+(cd backend && uv run --locked python -m mf_orm.recovery)
+```
+
+The command creates a temporary application-schema archive and a disposable PostgreSQL cluster. It checks row signatures across the restored tables and posted journal totals, then records the outcome under Administration. Production and Auth recovery have a separate [release gate](PRODUCTION.md).
+
 ## Documentation
 
 | Document | Use |
@@ -42,6 +52,8 @@ The integration tests use the seeded local Supabase project and create uniquely 
 | [Implementation plan](PLAN.md) | Milestones, dependencies, and exit criteria |
 | [Feature parity](FEATURE_PARITY.md) | Ascend evidence and demo coverage |
 | [Ascend evidence for Phases 5–7](REA_PHASES_5_7.md) | Static REA findings and open parity questions |
+| [Ascend evidence for Phases 8–10](REA_PHASES_8_10.md) | Report, integration, access, and recovery evidence |
+| [Production readiness](PRODUCTION.md) | Release gates, rehearsal, and cutover |
 | [Domain rules](DOMAIN_RULES.md) | Financial invariants and unresolved legacy behavior |
 | [Demo](DEMO.md) | Personas, synthetic scenarios, and walkthrough |
 | [Verification](VERIFICATION.md) | Release checks and evidence requirements |

@@ -20,3 +20,10 @@ Verify required provider integrations against approved specifications or sandbox
 ## Phases 5–7 local integration check
 
 Run the backend suite against the migrated and seeded local Supabase stack. The combined scenario exercises savings deposits with retry, withdrawal and adjustment, special deposit maturity, interest uniqueness, claim eligibility and payout, payroll approval and payout, depreciation and disposal, incentive settlement, and branch access. It checks collection amendment history, rejects closing an unreconciled day, and ties both reviewed snapshots to source journal lines by project. The scenario uses synthetic records in isolated future months of the local demo database.
+
+## Phases 8–10 delivery evidence
+
+- The local suite checks bilingual report content and CSV, mixed-result member and handheld imports, stable provider references, disabled staff access, scope boundaries, and production gate validation.
+- The presentation rehearsal verifies a full reset in the dedicated stack. The browser walkthrough covers both report languages, CSV and printable PDF output, an import rejection, duplicate wallet delivery, two reviewed branches, and branch administration.
+- The recovery command restores the application schema to a disposable local cluster using a source snapshot, compares restored table signatures, and balances posted journal totals. The administration history records the result.
+- Production startup rejects missing attestations. Required live evidence and full client acceptance remain open. See [production readiness](PRODUCTION.md).
