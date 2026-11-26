@@ -2,11 +2,12 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from functools import partial
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi.responses import Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 from psycopg import sql
@@ -14,7 +15,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from . import accounting as a
-from . import assets, collections, consolidation, insurance, payroll, savings
+from . import assets, collections, consolidation, delivery, insurance, payroll, reports, savings
 from . import field as f
 from . import lending as l
 from .identity import Settings, Workspace, load_workspace, settings, staff_id
@@ -86,7 +87,15 @@ COMMANDS = {
     "set-officer-target": (payroll.Target, payroll.target, SUPERVISORS),
     "pay-incentive": (payroll.Incentive, payroll.incentive, FINANCE),
 
+    "import-members": (delivery.Import, partial(delivery.import_csv, channel="member_csv"), SUPERVISORS),
+    "import-handheld": (delivery.Import, partial(delivery.import_csv, channel="handheld"), CASHIERS),
+    "simulate-wallet": (delivery.Wallet, delivery.wallet, CASHIERS),
+    "change-staff-access": (delivery.StaffAccess, delivery.change_staff, {"administrator"}),
+
 }
+
+
+SIMULATION_COMMANDS = {"import-members", "import-handheld", "simulate-wallet"}
 
 
 def encode(data):
@@ -99,6 +108,7 @@ class Context:
     actor: UUID
     workspace: Workspace
     office: str
+    simulation_enabled: bool
 
     def scope(self, office):
         if not any(row.code == office and row.kind == "branch" for row in self.workspace.offices):
@@ -147,9 +157,9 @@ def connect(config, read_only=False):
     return connection
 
 
-def context(connection, user, office):
+def context(connection, user, office, config):
     workspace = load_workspace(connection, user)
-    ctx = Context(connection, user, workspace, office)
+    ctx = Context(connection, user, workspace, office, config.simulation_enabled)
     ctx.scope(office)
     ctx.execute("set local search_path = mf_orm, pg_catalog")
     return ctx
@@ -172,7 +182,7 @@ def command(name: str, payload: dict, user: User, config: Config,
     fingerprint = f"{name}:{body.model_dump_json()}"
     try:
         with connect(config) as connection:
-            ctx = context(connection, user, body.office)
+            ctx = context(connection, user, body.office, config)
             ctx.role(roles)
             offices = {body.office}
             if isinstance(body, (f.Transfer, f.GroupTransfer)):
@@ -198,10 +208,12 @@ def command(name: str, payload: dict, user: User, config: Config,
 @router.get("/operations/{office}")
 def operations(office: str, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         role = ctx.workspace.role
         result = {
-            "commands": [name for name, (_, _, roles) in COMMANDS.items() if role in roles],
+            "commands": [name for name, (_, _, roles) in COMMANDS.items()
+                         if role in roles and (config.simulation_enabled or name not in SIMULATION_COMMANDS)],
+            "simulation_enabled": config.simulation_enabled,
             "groups": ctx.execute("select * from field_groups where office_code = %s order by name", (office,)).fetchall(),
             "members": ctx.execute(
                 "select m.*, p.number as passbook from members m left join passbooks p on p.member_id = m.id "
@@ -270,13 +282,31 @@ def operations(office: str, user: User, config: Config):
                 "and source in ('disbursement','repayment','waiver','write_off') "
                 "order by business_date desc, posted_at desc", (office,),
             ).fetchall()
+        if role in LOAN_READERS:
+            result["report_names"] = [name for name in reports.REPORTS
+                                      if name in {"collection", "portfolio"} or role in FINANCE | SUPERVISORS]
+        if config.simulation_enabled and role in SUPERVISORS | CASHIERS:
+            imports = (["member_csv"] if role in SUPERVISORS else []) + (["handheld"] if role in CASHIERS else [])
+            result.update(delivery.history(ctx, imports, ["wallet", "handheld"] if role in CASHIERS else []))
+        if role == "administrator":
+            result["branch_staff"] = ctx.execute(
+                "select user_id, display_name, role, active from staff where office_code = %s "
+                "order by display_name", (office,),
+            ).fetchall()
+            result["staff_access_history"] = ctx.execute(
+                "select h.*, s.display_name from staff_access_history h join staff s on s.user_id = h.staff_id "
+                "where h.office_code = %s order by h.created_at desc limit 100", (office,),
+            ).fetchall()
+            result["recovery_history"] = ctx.execute(
+                "select * from recovery_history order by created_at desc limit 50",
+            ).fetchall()
         return encode(result)
 
 
 @router.get("/operations/{office}/ledger")
 def ledger(office: str, user: User, config: Config, through: date | None = None):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(FINANCE | SUPERVISORS)
         return encode(a.ledger(ctx, through))
 
@@ -284,14 +314,14 @@ def ledger(office: str, user: User, config: Config, through: date | None = None)
 @router.get("/operations/{office}/loans/{loan_id}")
 def loan(office: str, loan_id: UUID, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(LOAN_READERS)
         return encode(l.detail(ctx, loan_id))
 
 @router.get("/operations/{office}/vouchers/{voucher_id}")
 def voucher(office: str, voucher_id: UUID, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(FINANCE | SUPERVISORS)
         return encode({
             "voucher": ctx.row("vouchers", voucher_id),
@@ -346,7 +376,7 @@ def specialist_records(ctx):
 @router.get("/operations/{office}/collection-sheet")
 def collection_sheet(office: str, day: date, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(LOAN_READERS)
         handovers = ctx.execute(
             """select h.*, g.name, s.display_name from cash_handovers h join field_groups g on g.id = h.group_id
@@ -359,7 +389,7 @@ def collection_sheet(office: str, day: date, user: User, config: Config):
 @router.get("/operations/{office}/savings/{savings_id}")
 def savings_statement(office: str, savings_id: UUID, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(LOAN_READERS)
         return encode({"savings_statement": savings.statement(ctx, savings_id)})
 
@@ -367,6 +397,32 @@ def savings_statement(office: str, savings_id: UUID, user: User, config: Config)
 @router.get("/operations/{office}/consolidation")
 def consolidated(office: str, day: date, user: User, config: Config):
     with connect(config, read_only=True) as connection:
-        ctx = context(connection, user, office)
+        ctx = context(connection, user, office, config)
         ctx.role(FINANCE | SUPERVISORS)
         return encode(consolidation.overview(ctx, day))
+
+@router.get("/operations/{office}/imports/{batch_id}")
+def import_detail(office: str, batch_id: UUID, user: User, config: Config):
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office, config)
+        delivery.require_simulation(ctx)
+        ctx.role(SUPERVISORS | CASHIERS)
+        batch = ctx.row("import_batches", batch_id)
+        ctx.role(SUPERVISORS if batch["channel"] == "member_csv" else CASHIERS)
+        return encode({"import_rows": ctx.execute(
+            "select * from import_rows where batch_id = %s order by row_number", (batch_id,),
+        ).fetchall()})
+
+@router.get("/operations/{office}/reports/{name}")
+def report(office: str, name: str, day: date, user: User, config: Config,
+           language: Literal["en", "bn"] = "en", output: Literal["json", "csv"] = "json"):
+    if name not in reports.REPORTS:
+        raise HTTPException(404, "report_not_found")
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office, config)
+        ctx.role(LOAN_READERS if name in {"collection", "portfolio"} else FINANCE | SUPERVISORS)
+        result = reports.generate(ctx, name, day, language)
+        if output == "csv":
+            return Response(reports.as_csv(result), media_type="text/csv",
+                            headers={"Content-Disposition": f'attachment; filename="{name}-{day}.csv"'})
+        return result

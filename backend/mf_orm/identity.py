@@ -18,6 +18,7 @@ class Settings:
     database_url: str
     issuer: str
     local_jwt_secret: str | None
+    simulation_enabled: bool = False
 
 
 class Office(BaseModel):
@@ -41,7 +42,12 @@ def settings() -> Settings:
     secret = os.environ.get("MF_ORM_LOCAL_JWT_SECRET")
     if secret and urlparse(issuer).hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise RuntimeError("Shared JWT verification is only supported for local Auth")
-    return Settings(os.environ["MF_ORM_DATABASE_URL"], issuer, secret)
+    database_url = os.environ["MF_ORM_DATABASE_URL"]
+    simulation = os.environ.get("MF_ORM_SIMULATION_ENABLED") == "1"
+    loopback = {"127.0.0.1", "localhost", "::1"}
+    if simulation and any(urlparse(url).hostname not in loopback for url in (issuer, database_url)):
+        raise RuntimeError("Simulation requires loopback Auth and database")
+    return Settings(database_url, issuer, secret, simulation)
 
 
 @lru_cache
