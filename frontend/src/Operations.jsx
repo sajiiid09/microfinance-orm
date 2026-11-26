@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Reports from './Reports.jsx';
 import { fields, sections, tables, translate } from './operationCatalog.js';
 
 const dates = new Set(['business_date', 'day', 'joined_on', 'issued_on']);
@@ -39,6 +40,10 @@ function choices(field, data, action, language) {
     case 'meeting_day': return weekdays.map((day, index) => [index + 1, day[language === 'bn' ? 1 : 0]]);
     case 'kind': return translated(action === 'create-savings-product'
       ? ['ordinary', 'special'] : ['asset', 'liability', 'equity', 'income', 'expense']);
+    case 'staff_id': return data.branch_staff?.map(row => [row.user_id, row.display_name]) ?? [];
+    case 'role': return translated(['credit_officer', 'supervisor', 'cashier', 'accountant', 'specialist']);
+    case 'active': return [['true', translate(language, 'active')], ['false', translate(language, 'inactive')]];
+    case 'outcome': return translated(['confirmed', 'declined']);
     case 'direction': return translated(['increase', 'decrease']);
     case 'category': return [['loan', translate(language, 'loan')], ['savings', translate(language, 'savings_accounts')]];
     case 'employee_id': return data.employees?.map(row => [row.user_id, row.display_name]) ?? [];
@@ -124,6 +129,10 @@ function CommandForm({ action, office, data, token, language, onSaved }) {
           </div>)}
           {lines.length < 100 && <button type="button" onClick={() => setLines([...lines, nextLine.current++])}>{t('addLine')}</button>}
         </div>;
+        if (field === 'content') return <label key={field}>{t(field)}
+          <small>{t(action === 'import-members' ? 'memberCsv' : 'handheldCsv')}</small>
+          <textarea name="content" rows={7} maxLength={120000} required />
+        </label>;
         const options = choices(field, data, action, language);
         return <label key={field}>{t(field)}
           {options ? <Select name={field} options={options} />
@@ -143,7 +152,7 @@ function Records({ title, columns, rows, t, onDetail, display }) {
     <h3>{t(title)}</h3>
     {rows.length ? <div className="table-scroll"><table aria-label={t(title)}>
       <thead><tr>{columns.map(key => <th key={key} scope="col">{t(key)}</th>)}{onDetail && <th scope="col">{t('details')}</th>}</tr></thead>
-      <tbody>{rows.map(row => <tr key={row.id ?? row.code ?? row.number ?? row.month ?? row.day ?? row.position ?? row.voucher_id ?? row.business_date}>
+      <tbody>{rows.map(row => <tr key={row.id ?? row.code ?? row.number ?? row.month ?? row.day ?? row.position ?? row.voucher_id ?? row.business_date ?? row.row_number ?? row.user_id}>
         {columns.map(key => <td key={key}>{display?.(key, row[key]) ?? (row[key] == null ? '—' : String(row[key]))}</td>)}
         {onDetail && <td><button type="button" onClick={() => onDetail(row.id)}>{t('details')}</button></td>}
       </tr>)}</tbody>
@@ -179,6 +188,9 @@ function Detail({ detail, t, language }) {
       ...row, id: `${row.project_code}/${row.account_code}`,
     }))} columns={['project_code', 'account_code', 'debit', 'credit']} t={t} />
   </>;
+  if (detail.import_rows) return <Records title="import_rows" rows={detail.import_rows}
+    columns={['row_number', 'status', 'reason']} t={t}
+    display={(key, value) => key === 'status' ? t(value) : undefined} />;
   if (detail.lines) return <Records title="vouchers" rows={detail.lines} columns={['account_code', 'debit', 'credit']} t={t} />;
   return <>
     {detail.balance && <Records title="balance" rows={[{ ...detail.balance, id: detail.loan.id }]} columns={['principal', 'interest']} t={t} />}
@@ -229,12 +241,16 @@ function OfficeOperations({ office, section, token, language }) {
     if (key === 'group_id') return groupNames.get(value);
     if (key === 'officer_id') return officerNames.get(value);
     if (key === 'meeting_day') return weekdays[value - 1]?.[language === 'bn' ? 1 : 0];
-    if (key === 'active') return t(value ? 'active' : 'inactive');
-    if (['kind', 'status', 'source'].includes(key) && value) return t(value);
+    if (['active', 'previous_active', 'new_active'].includes(key)) return t(value ? 'active' : 'inactive');
+    if (['kind', 'status', 'source', 'role', 'previous_role', 'new_role', 'channel'].includes(key) && value) return t(value);
     return undefined;
   };
 
+  if (section === 'reports') return data.report_names
+    ? <Reports names={data.report_names} office={office} token={token} language={language} />
+    : <p>{t('empty')}</p>;
   return <>
+    {section === 'integrations' && data.simulation_enabled && <p className="role">{t('simulation')}</p>}
     {['lending', 'savings', 'insurance', 'fixed_assets', 'payroll'].includes(section)
       && <p className="role">{t('operational_demo')}</p>}
     {actions.length > 0 && <section className="operation-panel">
@@ -250,7 +266,7 @@ function OfficeOperations({ office, section, token, language }) {
     {Object.entries(tables[section]).filter(([key]) => data[key]).map(([key, columns]) =>
       <Records key={key} title={key} columns={columns} rows={data[key]} t={t} display={display}
         onDetail={key === 'savings_accounts' ? id => show(`savings/${id}`)
-          : ['vouchers', 'loans'].includes(key) ? id => show(`${key}/${id}`) : undefined} />)}
+          : ['vouchers', 'loans', 'imports'].includes(key) ? id => show(`${key}/${id}`) : undefined} />)}
     {section === 'accounting' && data.accounts && <div className="ledger-controls">
       <label>{t('through')}<input type="date" value={through} onChange={event => setThrough(event.target.value)} /></label>
       <button type="button" onClick={() => show(through ? `ledger?through=${through}` : 'ledger')}>{t('ledger')}</button>
@@ -266,6 +282,10 @@ function OfficeOperations({ office, section, token, language }) {
           {t(section === 'savings' ? 'collection_sheet' : 'consolidated')}
         </button>
       </div>}
+    {section === 'integrations' && data.simulation_enabled && actions.includes('import-members')
+      && <Records title="groups" rows={data.groups} columns={['name', 'id']} t={t} />}
+    {section === 'integrations' && data.simulation_enabled && actions.includes('import-handheld')
+      && <Records title="loans" rows={data.loans ?? []} columns={['member_name', 'id', 'status']} t={t} display={display} />}
     <Detail detail={detail} t={t} language={language} />
   </>;
 }
@@ -281,7 +301,7 @@ export default function Operations({ workspace, token, language }) {
   return <section className="operations">
     <div className="operation-nav">
       <nav aria-label="Operations">
-        {Object.keys(sections).map(key => <button type="button" key={key} aria-pressed={section === key}
+        {Object.keys(sections).filter(key => key !== 'administration' || workspace.role === 'administrator').map(key => <button type="button" key={key} aria-pressed={section === key}
           onClick={() => setSection(key)}>{t(key)}</button>)}
       </nav>
       <label>{t('branch')}<Select name="branch" value={office} options={branches.map(branch => [branch.code, branch[`name_${language}`]])}

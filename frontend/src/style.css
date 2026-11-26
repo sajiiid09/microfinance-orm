@@ -48,3 +48,14 @@ small { display: block; font-weight: normal; }
 .journal-line label { flex: 1 1 8rem; min-width: 0; }
 .table-scroll { overflow-x: auto; }
 .ledger-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .6rem; margin-block: 1.5rem; }
+
+textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: .6rem; }
+@media print {
+  body:has(.print-report) > #root > header,
+  body:has(.print-report) main > :not(.operations),
+  body:has(.print-report) .operations > :not(.report-workspace),
+  body:has(.print-report) .report-workspace > :not(.print-report) { display: none; }
+  .print-report .table-scroll { overflow: visible; }
+  .print-report th { color: var(--ink); background: var(--surface); }
+  .print-report tr { break-inside: avoid; }
+}
