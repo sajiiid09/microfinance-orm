@@ -79,12 +79,24 @@ def test_member_transfer_and_financial_lifecycle(stack):
     run("approve-loan", "credit", expected=403, loan_id=loan_id)
     run("approve-loan", "supervisor", loan_id=loan_id)
     disbursed = run("disburse-loan", "cashier", loan_id=loan_id, business_date=business_date)
+    board = read(f"/dashboard?day={business_date}")
+    assert board["counts"]["active"] >= 1 and board["counts"]["arrears"] >= 0
+    assert any(row["product_code"] == suffix and Decimal(row["principal"]) == Decimal("100.03")
+               for row in board["disbursed"])
+    assert any(row["product_code"] == suffix for row in board["outstanding"])
+    denied = api.get(f"/api/v1/operations/{office}/dashboard", headers=headers("specialist"))
+    assert denied.status_code == 403, denied.text
     view = read(f"/loans/{loan_id}")
     assert sum(Decimal(item["principal"]) for item in view["schedule"]) == Decimal("100.03")
     assert sum(Decimal(item["interest"]) for item in view["schedule"]) == Decimal("10.00")
     run("repay-loan", "cashier", expected=409, loan_id=loan_id, business_date=business_date, amount="200")
     repayment = run("repay-loan", "cashier", loan_id=loan_id, business_date=business_date, amount="30.00")
+    month = business_date[:7]
+    collected = next(row for row in read(f"/dashboard?day={business_date}")["collected"] if row["month"] == month)
     run("correct-loan", loan_id=loan_id, business_date=business_date, reason="Duplicate entry", voucher_id=repayment["id"])
+    after = next(row for row in read(f"/dashboard?day={business_date}")["collected"] if row["month"] == month)
+    assert Decimal(collected["principal"]) + Decimal(collected["interest"]) \
+        - Decimal(after["principal"]) - Decimal(after["interest"]) == Decimal("30.00")
     assert read(f"/loans/{loan_id}")["balance"] == {"principal": "100.03", "interest": "10.00"}
     full = run("repay-loan", "cashier", loan_id=loan_id, business_date=business_date, amount="110.03")
     assert read(f"/loans/{loan_id}")["loan"]["status"] == "settled"

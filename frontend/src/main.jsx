@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { FaGlobe, FaSignOutAlt, FaUser } from 'react-icons/fa';
 import { messages } from './messages';
 import Operations from './Operations.jsx';
 import './style.css';
@@ -77,25 +78,25 @@ function Workspace({ token, copy, language }) {
   );
   const { workspace } = result;
   return (
-    <>
-      <h1>{workspace.display_name}</h1>
-      <p className="role">{copy[workspace.role]}</p>
-      <h2>{copy.offices}</h2>
-      <table aria-label={copy.offices}>
-        <thead><tr><th scope="col">{copy.office}</th><th scope="col">{copy.code}</th><th scope="col">{copy.type}</th></tr></thead>
-        <tbody>
-          {workspace.offices.map(office => (
-            <tr key={office.code}>
-              <th scope="row">{office[`name_${language}`]}
-                {office.code === workspace.office_code && <small>{copy.assigned}</small>}
-              </th>
-              <td>{office.code}</td><td>{copy[office.kind]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Operations workspace={workspace} token={token} language={language} />
-    </>
+    <Operations workspace={workspace} token={token} language={language}>
+      <section className="offices panel">
+        <h2 className="panel-heading">{workspace.display_name} · {copy[workspace.role]}</h2>
+        <div className="table-scroll"><table aria-label={copy.offices}>
+          <caption>{copy.offices}</caption>
+          <thead><tr><th scope="col">{copy.office}</th><th scope="col">{copy.code}</th><th scope="col">{copy.type}</th></tr></thead>
+          <tbody>
+            {workspace.offices.map(office => (
+              <tr key={office.code}>
+                <th scope="row">{office[`name_${language}`]}
+                  {office.code === workspace.office_code && <small>{copy.assigned}</small>}
+                </th>
+                <td>{office.code}</td><td>{copy[office.kind]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      </section>
+    </Operations>
   );
 }
 
@@ -127,16 +128,20 @@ function App() {
 
   return (
     <>
-      <header><div className="masthead">
-        <strong>MF-ORM</strong>
+      <header className="topbar">
+        <strong className="brand">MF-ORM <span>Microfinance</span></strong>
         <div className="controls">
-          <select aria-label={copy.language} value={language} onChange={event => setLanguage(event.target.value)}>
-            <option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option>
-          </select>
-          {session && <button type="button" className="secondary" onClick={signOut}>{copy.signOut}</button>}
+          <label className="topbar-language"><FaGlobe aria-hidden="true" />
+            <select aria-label={copy.language} value={language} onChange={event => setLanguage(event.target.value)}>
+              <option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option>
+            </select>
+          </label>
+          {session && <span className="topbar-user"><FaUser aria-hidden="true" /> {session.user.email}</span>}
+          {session && <button type="button" className="topbar-action" onClick={signOut}>
+            <FaSignOutAlt aria-hidden="true" /> {copy.signOut}</button>}
         </div>
-      </div></header>
-      <main>
+      </header>
+      <main className={session ? 'app' : 'page'}>
         {signOutFailed && session && <p role="alert">{copy.signOutError}</p>}
         {!auth ? <p role="alert">{copy.setup}</p>
           : session === undefined ? <p role="status">{copy.loading}</p>

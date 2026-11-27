@@ -313,6 +313,15 @@ def ledger(office: str, user: User, config: Config, through: date | None = None)
         return encode(a.ledger(ctx, through))
 
 
+@router.get("/operations/{office}/dashboard")
+def dashboard(office: str, user: User, config: Config, day: date | None = None):
+    with connect(config, read_only=True) as connection:
+        ctx = context(connection, user, office, config)
+        ctx.role(LOAN_READERS)
+        day = day or date.today()
+        return encode({**l.dashboard(ctx, day), "outstanding": reports.portfolio(ctx, day)})
+
+
 @router.get("/operations/{office}/loans/{loan_id}")
 def loan(office: str, loan_id: UUID, user: User, config: Config):
     with connect(config, read_only=True) as connection:

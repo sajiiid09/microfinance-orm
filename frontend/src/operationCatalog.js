@@ -427,3 +427,22 @@ Object.assign(labels, {
   specialist: ['Specialist', 'বিশেষজ্ঞ'],
   id: ['Record ID', 'রেকর্ড আইডি'],
 });
+
+Object.assign(labels, {
+  dashboard: ['Dashboard', 'ড্যাশবোর্ড'],
+  search: ['Search…', 'খুঁজুন…'],
+  search_menu: ['Search menu', 'মেনু খুঁজুন'],
+  pending_loans: ['Pending loans', 'অপেক্ষমাণ ঋণ'],
+  loans_to_disburse: ['Loans to disburse', 'বিতরণযোগ্য ঋণ'],
+  active_loans: ['Active loans', 'চলমান ঋণ'],
+  loans_in_arrears: ['Loans in arrears', 'বকেয়া ঋণ'],
+  branch_dashboard: ['Branch dashboard', 'শাখা ড্যাশবোর্ড'],
+  dashboard_note: ['Last 12 months through {day}. Amounts in BDT.', '{day} পর্যন্ত গত ১২ মাস। পরিমাণ টাকায়।'],
+  disbursed_by_product: ['Disbursed principal by product', 'পণ্যভিত্তিক বিতরণকৃত মূলধন'],
+  disbursed_vs_collected: ['Disbursed vs collected', 'বিতরণ বনাম আদায়'],
+  outstanding_by_product: ['Outstanding by product', 'পণ্যভিত্তিক বকেয়া'],
+  total_collections: ['Loan collections', 'ঋণ আদায়'],
+  disbursed: ['Disbursed', 'বিতরণ'],
+  collected: ['Collected', 'আদায়'],
+  dashboard_denied: ['The loan dashboard is not available for this role.', 'এই ভূমিকার জন্য ঋণ ড্যাশবোর্ড প্রযোজ্য নয়।'],
+});

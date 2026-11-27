@@ -2,7 +2,7 @@
 
 MF-ORM is a browser-based microfinance and accounting suite for a Bangladeshi institution. The first delivery is a staff-facing client demo with all business modules enabled and synthetic data throughout.
 
-The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–7 provide staff sign-in, scoped field operations, accounting, lending, savings and cash reconciliation, consolidation, specialist workflows, reporting, and simulated integrations. The supplied Ascend reference artifacts stay outside Git.
+The planned stack is React with JavaScript, FastAPI with Python, and Supabase Postgres and Auth. Phases 1–7 provide staff sign-in, scoped field operations, accounting, lending, savings and cash reconciliation, consolidation, specialist workflows, reporting, and simulated integrations. Signed-in staff land on a branch dashboard with loan pipeline and arrears counts and twelve-month disbursement and collection charts, served by `GET /api/v1/operations/{office}/dashboard`. The supplied Ascend reference artifacts stay outside Git.
 
 ## Run locally
 

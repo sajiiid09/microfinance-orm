@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 from uuid import UUID
@@ -201,3 +201,48 @@ def detail(ctx, loan_id):
             "order by v.business_date, v.posted_at, v.id", (loan_id,),
         ).fetchall(),
     }
+
+
+def dashboard(ctx, day):
+    """Branch loan KPIs and twelve-month series through the given business date."""
+    counts = ctx.one(
+        """
+        select count(*) filter (where status = 'proposed') as proposed,
+               count(*) filter (where status = 'approved') as approved,
+               count(*) filter (where status = 'active') as active
+        from loans where office_code = %s
+        """, (ctx.office,),
+    )
+    counts["arrears"] = ctx.one(
+        """
+        select count(*) as arrears from loans l
+        cross join lateral (select coalesce(sum(principal + interest), 0) as amount from installments
+                            where loan_id = l.id and due_date <= %s) due
+        cross join lateral (select coalesce(sum(e.principal + e.interest), 0) as amount from loan_events e
+                            join vouchers v on v.id = e.voucher_id
+                            where e.loan_id = l.id and v.business_date <= %s) paid
+        where l.office_code = %s and l.status = 'active' and due.amount > paid.amount
+        """, (day, day, ctx.office),
+    )["arrears"]
+    start = date(day.year - 1, day.month, 1) if day.month == 12 else date(day.year - 1, day.month + 1, 1)
+    disbursed = ctx.execute(
+        """
+        select to_char(d.business_date, 'YYYY-MM') as month, l.product_code, sum(l.principal) as principal
+        from loans l join vouchers d on d.id = l.disbursement_id
+        where l.office_code = %s and d.business_date between %s and %s
+          and not exists (select 1 from vouchers r where r.reverses = d.id and r.business_date <= %s)
+        group by 1, 2 order by 1, 2
+        """, (ctx.office, start, day, day),
+    ).fetchall()
+    collected = ctx.execute(
+        """
+        select to_char(v.business_date, 'YYYY-MM') as month,
+               sum(e.principal) as principal, sum(e.interest) as interest
+        from loan_events e join loans l on l.id = e.loan_id join vouchers v on v.id = e.voucher_id
+        left join vouchers o on o.id = v.reverses
+        where l.office_code = %s and coalesce(o.source, v.source) = 'repayment'
+          and v.business_date between %s and %s
+        group by 1 order by 1
+        """, (ctx.office, start, day),
+    ).fetchall()
+    return {"day": day, "counts": counts, "disbursed": disbursed, "collected": collected}

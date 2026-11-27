@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  FaAngleLeft, FaBuilding, FaCogs, FaCubes, FaDollarSign, FaEdit, FaPaperPlane, FaPiggyBank,
+  FaSearch, FaShieldAlt, FaSitemap, FaTable, FaTachometerAlt, FaUsers,
+} from 'react-icons/fa';
 import Reports from './Reports.jsx';
 import { fields, sections, tables, translate } from './operationCatalog.js';
 
@@ -290,23 +294,63 @@ function OfficeOperations({ office, section, token, language }) {
   </>;
 }
 
-export default function Operations({ workspace, token, language }) {
+const Dashboard = lazy(() => import('./Dashboard.jsx'));
+
+const icons = {
+  dashboard: FaTachometerAlt, field: FaUsers, lending: FaTable, accounting: FaCubes,
+  savings: FaPiggyBank, consolidation: FaSitemap, insurance: FaShieldAlt, fixed_assets: FaBuilding,
+  payroll: FaDollarSign, reports: FaEdit, integrations: FaPaperPlane, administration: FaCogs,
+};
+
+export default function Operations({ workspace, token, language, children }) {
   const t = key => translate(language, key);
   const branches = workspace.offices.filter(office => office.kind === 'branch');
   const [selectedOffice, setOffice] = useState('');
   const office = branches.some(branch => branch.code === selectedOffice) ? selectedOffice : branches[0]?.code;
-  const [section, setSection] = useState('field');
-  if (!office) return null;
+  const [section, setSection] = useState('dashboard');
+  const [query, setQuery] = useState('');
+  const items = ['dashboard', ...Object.keys(sections)
+    .filter(key => key !== 'administration' || workspace.role === 'administrator')];
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = items.filter(key => !needle || t(key).toLocaleLowerCase().includes(needle));
 
-  return <section className="operations">
-    <div className="operation-nav">
+  return <div className="shell">
+    <aside className="sidebar">
+      <form role="search" className="sidebar-search" onSubmit={event => {
+        event.preventDefault();
+        if (visible[0]) setSection(visible[0]);
+      }}>
+        <input type="search" aria-label={t('search_menu')} placeholder={t('search')} value={query}
+          onChange={event => setQuery(event.target.value)} />
+        <button type="submit" aria-label={t('search_menu')}><FaSearch aria-hidden="true" /></button>
+      </form>
       <nav aria-label="Operations">
-        {Object.keys(sections).filter(key => key !== 'administration' || workspace.role === 'administrator').map(key => <button type="button" key={key} aria-pressed={section === key}
-          onClick={() => setSection(key)}>{t(key)}</button>)}
+        <ul>{visible.map(key => {
+          const Icon = icons[key] ?? FaTable;
+          return <li key={key}>
+            <button type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>
+              <Icon className="nav-icon" aria-hidden="true" /><span>{t(key)}</span>
+              {key !== 'dashboard' && <FaAngleLeft className="nav-chevron" aria-hidden="true" />}
+            </button>
+          </li>;
+        })}</ul>
       </nav>
-      <label>{t('branch')}<Select name="branch" value={office} options={branches.map(branch => [branch.code, branch[`name_${language}`]])}
-        onChange={event => setOffice(event.target.value)} /></label>
+    </aside>
+    <div className="content">
+      <div className="page-header">
+        <h1>{t(section)}</h1>
+        {office && <label className="branch-select">{t('branch')}<Select name="branch" value={office}
+          options={branches.map(branch => [branch.code, branch[`name_${language}`]])}
+          onChange={event => setOffice(event.target.value)} /></label>}
+      </div>
+      {!office ? children
+        : section === 'dashboard'
+          ? <Suspense fallback={<p role="status">…</p>}>
+            <Dashboard key={office} office={office} token={token} language={language} onOpen={setSection}>{children}</Dashboard>
+          </Suspense>
+          : <section className="operations">
+            <OfficeOperations key={`${office}/${section}`} office={office} section={section} token={token} language={language} />
+          </section>}
     </div>
-    <OfficeOperations key={`${office}/${section}`} office={office} section={section} token={token} language={language} />
-  </section>;
+  </div>;
 }
