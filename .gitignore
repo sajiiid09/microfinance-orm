@@ -1,6 +1,8 @@
 .DS_Store
 /ASCEND_Update/
 /Lates Setup/
+/legacy-software/
+.vercel
 .env
 .env.*
 !.env.example

@@ -1,0 +1,14 @@
+legacy-software
+ASCEND_Update
+Lates Setup
+.demo-stack
+backend/.venv
+backend/.pytest_cache
+backend/tests
+backend/.env
+frontend/node_modules
+frontend/.env.local
+supabase/.temp
+supabase/.branches
+.git
+.DS_Store

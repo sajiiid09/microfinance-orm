@@ -150,7 +150,9 @@ Config = Annotated[Settings, Depends(settings)]
 
 
 def connect(config, read_only=False):
-    connection = psycopg.connect(config.database_url, row_factory=dict_row, connect_timeout=5)
+    connection = psycopg.connect(
+        config.database_url, row_factory=dict_row, connect_timeout=5, prepare_threshold=None
+    )
     connection.read_only = read_only
     if read_only:
         connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ

@@ -44,9 +44,10 @@ def settings() -> Settings:
         raise RuntimeError("Shared JWT verification is only supported for local Auth")
     database_url = os.environ["MF_ORM_DATABASE_URL"]
     simulation = os.environ.get("MF_ORM_SIMULATION_ENABLED") == "1"
+    hosted_demo = os.environ.get("MF_ORM_ENV") == "demo"
     loopback = {"127.0.0.1", "localhost", "::1"}
-    if simulation and any(urlparse(url).hostname not in loopback for url in (issuer, database_url)):
-        raise RuntimeError("Simulation requires loopback Auth and database")
+    if simulation and not hosted_demo and any(urlparse(url).hostname not in loopback for url in (issuer, database_url)):
+        raise RuntimeError("Simulation requires loopback Auth and database unless MF_ORM_ENV=demo")
     return Settings(database_url, issuer, secret, simulation)
 
 
