@@ -6,6 +6,7 @@ import {
 import {
   FaArrowCircleRight, FaExclamationTriangle, FaGavel, FaMoneyBillAlt, FaUniversity, FaUsers,
 } from 'react-icons/fa';
+import { DashboardSkeleton } from './Loading.jsx';
 import { translate } from './operationCatalog.js';
 
 const tiles = [
@@ -77,7 +78,7 @@ export default function Dashboard({ office, token, language, onOpen, children })
   const money = value => `৳${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value)}`;
   const compact = value => `৳${new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)}`;
 
-  if (!result) return <p role="status">…</p>;
+  if (!result) return <DashboardSkeleton label={t('loading_data')} />;
   if (result.error) return <>
     <p role="alert" className="notice">{t(result.error)}</p>
     {children}

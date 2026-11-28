@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
+  FaBolt, FaCheckCircle, FaExchangeAlt, FaFileImport, FaHandHoldingUsd, FaLock, FaMoneyBillWave,
+  FaPlusCircle, FaSave, FaSpinner, FaTimesCircle, FaUndo, FaUserPlus,
   FaAngleLeft, FaBuilding, FaCogs, FaCubes, FaDollarSign, FaEdit, FaPaperPlane, FaPiggyBank,
   FaSearch, FaShieldAlt, FaSitemap, FaTable, FaTachometerAlt, FaUsers,
 } from 'react-icons/fa';
+import { DashboardSkeleton, InlineSkeleton, SectionSkeleton } from './Loading.jsx';
 import Reports from './Reports.jsx';
 import { fields, sections, tables, translate } from './operationCatalog.js';
 
@@ -144,7 +147,9 @@ function CommandForm({ action, office, data, token, language, onSaved }) {
               min={money.has(field) && field !== 'received' ? 0 : undefined} step={money.has(field) ? '.01' : undefined} required={!['phone', 'nominee'].includes(field)} />}
         </label>;
       })}
-      <button type="submit">{t('submit')}</button>
+      <button type="submit" className="submit-button">
+        {state.pending ? <FaSpinner className="spin" aria-hidden="true" /> : <FaSave aria-hidden="true" />} {t('submit')}
+      </button>
     </fieldset>
     {state.saved && <p role="status">{t('saved')}</p>}
     {state.error && <p role="alert">{t('failed')} <small>{t(state.error)}</small></p>}
@@ -166,6 +171,7 @@ function Records({ title, columns, rows, t, onDetail, display }) {
 
 function Detail({ detail, t, language }) {
   if (!detail) return null;
+  if (detail.loading) return <InlineSkeleton label={t('loading_data')} />;
   if (detail.error) return <p role="alert">{t('unavailable')}</p>;
   if (detail.entries) return <>
     <Records title="trial_balance" rows={detail.trial_balance} columns={['code', 'name', 'debit', 'credit']} t={t} />
@@ -226,6 +232,7 @@ function OfficeOperations({ office, section, token, language }) {
 
   async function show(suffix) {
     const version = ++detailVersion.current;
+    setDetail({ loading: true });
     try {
       const value = await request(`${path}/${suffix}`, token);
       if (version === detailVersion.current) setDetail(value);
@@ -234,7 +241,7 @@ function OfficeOperations({ office, section, token, language }) {
     }
   }
 
-  if (!load) return <p role="status">…</p>;
+  if (!load) return <SectionSkeleton label={t('loading_data')} />;
   if (load.error) return <p role="alert">{t('unavailable')}</p>;
   const { data } = load;
   const allowed = new Set(data.commands);
@@ -257,15 +264,32 @@ function OfficeOperations({ office, section, token, language }) {
     {section === 'integrations' && data.simulation_enabled && <p className="role">{t('simulation')}</p>}
     {['lending', 'savings', 'insurance', 'fixed_assets', 'payroll'].includes(section)
       && <p className="role">{t('operational_demo')}</p>}
-    {actions.length > 0 && <section className="operation-panel">
-      <label>{t('action')}<Select name="action" value={action}
-        options={actions.map(name => [name, t(name)])} onChange={event => setAction(event.target.value)} /></label>
-      {actions.includes(action) && <CommandForm key={action} action={action} office={office} data={data}
-        token={token} language={language} onSaved={() => {
-          detailVersion.current++;
-          setDetail(null);
-          setAttempt(attempt + 1);
-        }} />}
+    {actions.length > 0 && <section className="quick-actions" aria-labelledby="quick-actions-title">
+      <h2 id="quick-actions-title" className="panel-heading"><FaBolt aria-hidden="true" /> {t('quick_actions')}</h2>
+      <p className="quick-actions-hint">{t(action ? 'action_selected' : 'action_hint')}</p>
+      <div className="action-grid">
+        {actions.map(name => {
+          const [Icon, tone] = actionStyle(name);
+          return <button type="button" key={name} className={`action-button action-${tone}`}
+            aria-pressed={action === name} aria-controls="action-form"
+            onClick={() => {
+              setAction(action === name ? '' : name);
+              requestAnimationFrame(() => document.getElementById('action-form')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+            }}>
+            <Icon className="action-icon" aria-hidden="true" /><span>{t(name)}</span>
+          </button>;
+        })}
+      </div>
+      {actions.includes(action) && <div id="action-form" className={`action-form action-${actionStyle(action)[1]}`}>
+        <h3>{t(action)}</h3>
+        <CommandForm key={action} action={action} office={office} data={data}
+          token={token} language={language} onSaved={() => {
+            detailVersion.current++;
+            setDetail(null);
+            setAttempt(attempt + 1);
+          }} />
+      </div>}
     </section>}
     {Object.entries(tables[section]).filter(([key]) => data[key]).map(([key, columns]) =>
       <Records key={key} title={key} columns={columns} rows={data[key]} t={t} display={display}
@@ -292,6 +316,19 @@ function OfficeOperations({ office, section, token, language }) {
       && <Records title="loans" rows={data.loans ?? []} columns={['member_name', 'id', 'status']} t={t} display={display} />}
     <Detail detail={detail} t={t} language={language} />
   </>;
+}
+
+function actionStyle(name) {
+  if (/^(reject|deactivate|write-off|waive|dispose)/.test(name)) return [FaTimesCircle, 'danger'];
+  if (/^(approve|post|review|receive|confirm)/.test(name)) return [FaCheckCircle, 'success'];
+  if (/^(disburse|pay|withdraw|refund)/.test(name)) return [FaMoneyBillWave, 'warning'];
+  if (/^(repay|deposit|collect|credit|record)/.test(name)) return [FaHandHoldingUsd, 'success'];
+  if (/^(reverse|correct|adjust)/.test(name)) return [FaUndo, 'danger'];
+  if (/^(transfer|map|change|assign|submit)/.test(name)) return [FaExchangeAlt, 'info'];
+  if (/^(close)/.test(name)) return [FaLock, 'dark'];
+  if (/^(import|simulate)/.test(name)) return [FaFileImport, 'info'];
+  if (/^(enroll|readmit)/.test(name)) return [FaUserPlus, 'primary'];
+  return [FaPlusCircle, 'primary'];
 }
 
 const Dashboard = lazy(() => import('./Dashboard.jsx'));
@@ -345,7 +382,7 @@ export default function Operations({ workspace, token, language, children }) {
       </div>
       {!office ? children
         : section === 'dashboard'
-          ? <Suspense fallback={<p role="status">…</p>}>
+          ? <Suspense fallback={<DashboardSkeleton label={t('loading_data')} />}>
             <Dashboard key={office} office={office} token={token} language={language} onOpen={setSection}>{children}</Dashboard>
           </Suspense>
           : <section className="operations">

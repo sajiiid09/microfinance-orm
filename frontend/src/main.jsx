@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { FaGlobe, FaSignOutAlt, FaUser } from 'react-icons/fa';
 import { messages } from './messages';
+import { WorkspaceSkeleton } from './Loading.jsx';
 import Operations from './Operations.jsx';
 import './style.css';
 
@@ -69,7 +70,7 @@ function Workspace({ token, copy, language }) {
     };
   }, [token, attempt]);
 
-  if (!result) return <p role="status">{copy.loading}</p>;
+  if (!result) return <WorkspaceSkeleton label={copy.loading} />;
   if (result.error) return (
     <>
       <p role="alert">{copy[result.error]}</p>
@@ -141,10 +142,10 @@ function App() {
             <FaSignOutAlt aria-hidden="true" /> {copy.signOut}</button>}
         </div>
       </header>
-      <main className={session ? 'app' : 'page'}>
+      <main className={auth && session !== null ? 'app' : 'page'}>
         {signOutFailed && session && <p role="alert">{copy.signOutError}</p>}
         {!auth ? <p role="alert">{copy.setup}</p>
-          : session === undefined ? <p role="status">{copy.loading}</p>
+          : session === undefined ? <WorkspaceSkeleton label={copy.loading} />
             : session ? <Workspace key={session.user.id} token={session.access_token} copy={copy} language={language} />
               : <SignIn copy={copy} />}
       </main>

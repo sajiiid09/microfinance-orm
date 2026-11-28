@@ -27,3 +27,8 @@ Restyle the staff SPA after a Bootstrap 3 admin reference and add a branch loan 
 ## Verification
 
 The lifecycle integration test asserts the disbursement, outstanding, and collection figures, and that a specialist receives 403.
+
+## Loading and actions (follow-up)
+
+- Every loading state shows a shimmer skeleton shaped like the content it replaces: the workspace shell, dashboard tiles and charts, section action grid and tables, and record details. The "Loading money" dotLottie animation (`frontend/src/assets/loading-money.lottie`) plays centred over each skeleton. Reduced-motion users get static skeletons and a paused animation.
+- Section actions are a "Quick actions" grid of colour-coded icon buttons instead of a dropdown. Green marks approve and collect actions, orange disburse and pay, red reject, waive, write-off and reversal, and blue create. The selected action stays filled and opens its form below with a matching accent bar. The Save button is green, larger, and shows a spinner while saving.

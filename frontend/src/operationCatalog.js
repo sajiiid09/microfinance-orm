@@ -446,3 +446,10 @@ Object.assign(labels, {
   collected: ['Collected', 'আদায়'],
   dashboard_denied: ['The loan dashboard is not available for this role.', 'এই ভূমিকার জন্য ঋণ ড্যাশবোর্ড প্রযোজ্য নয়।'],
 });
+
+Object.assign(labels, {
+  loading_data: ['Loading records…', 'তথ্য লোড হচ্ছে…'],
+  quick_actions: ['Quick actions', 'দ্রুত কার্যক্রম'],
+  action_hint: ['Choose an action to open its form.', 'ফর্ম খুলতে একটি কার্যক্রম বেছে নিন।'],
+  action_selected: ['Fill in the form below, then save. Select the action again to close it.', 'নিচের ফর্ম পূরণ করে সংরক্ষণ করুন। বন্ধ করতে কার্যক্রমটি আবার বেছে নিন।'],
+});

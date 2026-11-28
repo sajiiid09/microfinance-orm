@@ -167,3 +167,87 @@ small { display: block; font-weight: normal; color: var(--muted); }
   .print-report th { color: var(--ink); background: #fff; }
   .print-report tr { break-inside: avoid; }
 }
+
+/* Quick actions */
+.quick-actions { border: 1px solid var(--line); border-radius: 4px; margin-bottom: 2rem; overflow: hidden; }
+.quick-actions .panel-heading { display: flex; align-items: center; gap: .5rem; background: var(--bar); color: #fff; border-color: var(--bar); }
+.quick-actions-hint { margin: 0; padding: .7rem 1rem 0; color: var(--muted); }
+.action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: .75rem; padding: 1rem; }
+.action-button {
+  --tone: var(--primary); --tone-dark: #2f6fa7;
+  display: flex; align-items: center; gap: .65rem; min-height: 3.25rem; padding: .7rem .9rem;
+  background: #fff; color: var(--tone-dark); border: 1px solid var(--tone); border-left: 5px solid var(--tone);
+  border-radius: 4px; font-weight: 600; text-align: start; box-shadow: 0 1px 2px rgb(0 0 0 / .06);
+  transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease, color .15s ease;
+}
+.action-button:hover { background: var(--tone); color: #fff; transform: translateY(-2px); box-shadow: 0 6px 14px rgb(0 0 0 / .15); }
+.action-button:active { transform: translateY(0); box-shadow: 0 1px 2px rgb(0 0 0 / .1); }
+.action-button[aria-pressed="true"] { background: var(--tone); color: #fff; box-shadow: inset 0 3px 6px rgb(0 0 0 / .2); }
+.action-button[aria-pressed="true"]::after { content: "▾"; margin-inline-start: auto; }
+.action-icon { flex: none; width: 1.3rem; height: 1.3rem; }
+.action-success { --tone: var(--success); --tone-dark: #3d8b3d; }
+.action-warning { --tone: var(--warning); --tone-dark: #b9771a; }
+.action-danger { --tone: var(--danger); --tone-dark: #b52b27; }
+.action-info { --tone: #5bc0de; --tone-dark: #2a8fae; }
+.action-dark { --tone: #555; --tone-dark: #333; }
+.action-form {
+  --tone: var(--primary); margin: 0 1rem 1rem; padding: 1rem 1.25rem; background: #fcfcfc;
+  border: 1px solid var(--line); border-left: 5px solid var(--tone); border-radius: 4px;
+  animation: reveal .2s ease-out;
+}
+.action-form h3 { margin-top: 0; color: var(--ink); }
+.submit-button {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .65rem 1.4rem; font-size: 1.05rem; font-weight: 600;
+  background: var(--success); border-color: #4cae4c; box-shadow: 0 2px 4px rgb(0 0 0 / .12); transition: transform .15s ease, background-color .15s ease;
+}
+.submit-button:hover { background: #449d44; transform: translateY(-1px); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(-6px); } }
+
+/* Skeletons with the Loading money animation */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skeleton { position: relative; }
+.skeleton-shell .shell { min-height: calc(100vh - var(--topbar-height)); }
+.bone {
+  display: block; border-radius: 4px;
+  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 37%, #ececec 63%) 0 0 / 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+@keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+.bone-kpi { border-radius: 4px; overflow: hidden; border: 1px solid #e3e3e3; }
+.bone-kpi .bone { border-radius: 0; }
+.bone-kpi-body { height: 6.4rem; }
+.bone-kpi-footer { height: 2.8rem; opacity: .6; }
+.bone-primary .bone-kpi-body { background-color: #d6e6f5; background-image: linear-gradient(90deg, #d6e6f5 25%, #e7f0f9 37%, #d6e6f5 63%); }
+.bone-success .bone-kpi-body { background-image: linear-gradient(90deg, #d9eed9 25%, #e8f5e8 37%, #d9eed9 63%); }
+.bone-warning .bone-kpi-body { background-image: linear-gradient(90deg, #fbe9cf 25%, #fdf3e4 37%, #fbe9cf 63%); }
+.bone-danger .bone-kpi-body { background-image: linear-gradient(90deg, #f5d5d4 25%, #fae6e5 37%, #f5d5d4 63%); }
+.bone-band { height: 3rem; margin: 2rem -1.25rem 0; border-radius: 0; }
+.skeleton-chart { margin-top: 1.5rem; }
+.bone-title { width: 60%; height: 1.9rem; margin-bottom: 1rem; }
+.bone-chart { height: 18rem; }
+.skeleton-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.bone-action { height: 3.25rem; }
+.skeleton-table { display: grid; gap: .6rem; margin-top: 1rem; }
+.bone-heading { width: 30%; height: 1.5rem; margin-bottom: .4rem; }
+.bone-row { height: 2.4rem; }
+.bone-input { flex: 1; height: 2.3rem; }
+.bone-nav { height: 1.3rem; margin: .85rem 1rem; width: 70%; }
+.bone-h1 { width: 14rem; height: 2.6rem; }
+.skeleton-lottie {
+  position: absolute; inset: 0; margin: auto; z-index: 2; pointer-events: none;
+  width: var(--lottie-size); height: var(--lottie-size); max-width: 90%;
+  border-radius: 50%; background: rgb(255 255 255 / .85); box-shadow: 0 8px 30px rgb(15 115 173 / .18);
+}
+.skeleton-lottie-sm { --lottie-size: 7rem; }
+.skeleton-lottie-md { --lottie-size: 10rem; }
+.skeleton-lottie-lg { --lottie-size: 13rem; }
+.skeleton-lottie canvas { width: 100% !important; height: 100% !important; }
+.skeleton-shell .skeleton-lottie { position: fixed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bone, .spin, .action-form { animation: none; }
+  .action-button, .submit-button { transition: none; }
+  .action-button:hover, .submit-button:hover { transform: none; }
+}
